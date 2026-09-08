@@ -1,137 +1,29 @@
+--==| Util Functions |==--
 local util = {}
 
-util.unix = {}
-util.unix.shortTime		= "t"
-util.unix.longTIme		= "T"
-util.unix.shortDate		= "d"
-util.unix.longDate		= "D"
-util.unix.shortDateTime	= "f"
-util.unix.longDateTime	= "F"
-util.unix.relative		= "R"
-function util:unixTimestamp(time,type) -- time takes in like os.time()
-	local txt = ("<t:"..(time or os.time())..":"..(type or util.unix.relative)..">")
-	return txt
-end
-function util:timeTill(tSeconds) return util:unixTimestamp((tSeconds or 0) + os.time(),util.unix.relative) or "" end
-function util:parseNumber(s)
-	if not s then return nil end
-	s = s:lower():gsub(',','')
-	local mult = 1
-	if s:match('k$') then mult = 1000; s = s:sub(1, -2) end
-	local num = tonumber(s)
-	if not num then return nil end
-	return num * mult
-end
-function util:parseTime(s)
-	if not s then return nil end
-	local str = tostring(s):gsub('%s+',''):lower()
-	if str == '' then return nil end
-	-- 1) HH:MM or H:MM (colon) -> hours as number
-	local h, m = str:match('^(%d+):(%d+)$')
-	if h and m then
-		return tonumber(h) + tonumber(m) / 60
+--[=[
+@m transplant
+@t util
+@p t1 table Table to transplant into
+@p t2 table Table to transplant from
+@r table Transplanted table
+@d Transplants all key-value pairs from t2 into t1. Mostly used in internal library functions to add new functions to the util table with ease.
+]=]
+function transplant(t1, t2)
+	for k, v in pairs(t2) do
+		t1[k] = v
 	end
-	-- 2) Plain number (integer or decimal) -> treat as hours
-	if tonumber(str) then
-		return tonumber(str)
-	end
-	-- 3) Combined units like "2d1h30m", "90m", "2h", "2d1h"
-	-- Supported units: d (day = 24h), h (hour), m (minute)
-	local unit_values = { d = 24, h = 1, m = 1/60 }
-	local total = 0
-	local found = false
-	for num, unit in str:gmatch('(%d+%.?%d*)([dhm])') do
-		local n = tonumber(num)
-		if n and unit_values[unit] then
-			total = total + n * unit_values[unit]
-			found = true
-		else
-			return false
-		end
-	end
-	if found then return total end
-	return false
+	return t1
 end
-function util:formatShort(n)
-	if not n then return "N/A" end
-	if type(n) ~= "number" then return tostring(n) end
-	if math.abs(n) >= 1000 then return string.format("%.1fk", n/1000) end
-	return tostring(math.floor(n*10)/10)
-end
-function util:formatTime(n)
-	if n == nil then return "N/A" end
-	if type(n) ~= "number" then return tostring(n) end
-	if math.abs(n) >= 1000 then return string.format("%.1fk", n/1000) end
 
-	local minutes = math.floor(n)
-	local seconds = math.floor((n - minutes) * 60 + 0.5)
-	if seconds >= 60 then
-		minutes = minutes + 1
-		seconds = seconds - 60
-	end
-	return string.format("%d:%02d", minutes, seconds)
-end
-function util:grabmsg(guildId,channelId,msgId)
-	local guild = client:getGuild(guildId)
-	local channel
-	local msg
-	if guild then
-		channel = guild:getChannel(channelId)
-		if channel then
-			if msgId then
-				msg = channel:getMessage(msgId)
-			else
-				msg = false
-			end
-		else
-			channel = false
-		end
-	else
-		guild = false
-	end
-	return msg, channel, guild
-end
-function util:roundNumber(num, decimal)
-	local dec = math.max(math.ceil(decimal or 2) - 1,0)
-	num = math.floor(tonumber(num)*(10^dec))/(10^dec)
-	return num
-end
-util.developerportalemojis = {
-	{
-		name = "Havoc",
-		id = "1546249166663983157"
-	},
-	{
-		name = "draconic_base",
-		id = "1546250214124429352"
-	},
-	{
-		name = "Lua",
-		id = "1546262056498634973"
-	}
-}
-function util:findEmoji(sName)
-	for _, v in pairs(util.developerportalemojis) do
-		if v.name == sName then
-			return {id = v.id, name = v.name}
-		end
-	end
-	local tbl = client._emoji_map
-	for sEmojiId, oGuildOrigin in pairs(tbl) do
-		local emojiObj = client:getEmoji(sEmojiId)
-		if emojiObj and emojiObj.name == sName then return emojiObj end
-	end
-end
-function util:useEmoji(sName)
-	local oEmoji = self:findEmoji(sName)
-	if not oEmoji then 
-		logger:log(4, 'Unable to locate'..sName..' emoji in the bot\'s cache, returning empty string instead!')
-		return ""
-	end
-	return "<:"..sName..":"..oEmoji.id..">"
-end
-function util:isfunction(var) return type(var) == 'function' end
-function util:ismessage(var) return getmetatable(var) == 'class Message' end
+--[=[
+@m printTable
+@t util
+@p t table Value to print
+@p f file|nil Optional output file
+@r nil
+@d Recursively prints a table or writes it as Lua table syntax to a file.
+]=]
 --==| Taken from: [gist](https://gist.github.com/marcotrosi/163b9e890e012c6a460a) Owned by Marco Trosi, Last Updated May 25th, 2015.|==--
 function util:printTable(t, f)
 	local function printTableHelper(obj, cnt)
@@ -167,13 +59,34 @@ function util:printTable(t, f)
 		io.output(io.stdout)
 	end
 end
+
+--==| Queue and Delete System |==--
+--[=[
+@m addToDelete
+@t util
+@p message Message Message to delete
+@p timeToDelete number|nil Delay in seconds
+@r nil
+@d Schedules a message for deletion.
+]=]
 util.todelete = {}
 function util:addToDelete(message, timeToDelete)
 	local tim = (timeToDelete or 7.0) + os.time()
 	local data = {[1] = message, [2] = tim}
 	table.insert(util.todelete,data)
-	-- logger:log(4, 'Added message to delete table in '..(timeToDelete or 7.0)..'s')
 end
+
+
+--[=[
+@m addToQueue
+@t util
+@p guild Guild|string|nil Guild or guild ID used for queue grouping
+@p timeToQueue number|nil Delay in seconds
+@p callback function Function to execute
+@p bForceToStart boolean|nil Whether to insert at the front of the queue
+@r nil
+@d Adds a callback to the guild-specific execution queue.
+]=]
 util.queue = {}
 util.queuecool = {}
 function util:addToQueue(guild, timeToQueue, callback, bForceToStart)
@@ -186,14 +99,58 @@ function util:addToQueue(guild, timeToQueue, callback, bForceToStart)
 	else
 		table.insert(util.queue[guild],data)
 	end
-	-- logger:log(4, 'Added message to '..(bForceToStart and "quick " or "")..'queue table'..(((timeToQueue or 0) > 0) and (', set to go in '..(timeToQueue or 0)..'s') or ''))
 end
+function util:sec(now)
+	if util.todelete and next(util.todelete) then
+		for key, data in pairs(util.todelete) do
+			local msg_obj, time = data[1], data[2]
+			if time < os.time() then 
+				local savedmsg = msg_obj
+				local guild = savedmsg.guild
+				util:addToQueue(savedmsg.guild.id, nil, function() 
+					local channel = guild and guild:getChannel(savedmsg.channel.id)
+					if channel then
+						local msg = channel and channel:getcachedmessage(savedmsg.id)
+						if msg then
+							msg:delete()
+						end
+					end
+				end)
+				util.todelete[key] = nil
+			end
+		end
+	end
+	if util.queue and next(util.queue) then
+		for guildId, guildQueue in pairs(util.queue) do
+			if not util.queuecool[guildId] then
+				util.queuecool[guildId] = os.time()-1
+			end
+			local queuedata = guildQueue[1]
+			if queuedata then
+				local time = queuedata[2]
+				local func = queuedata[1]
+				--[[for ind = #guildQueue, 1, -1 do
+					logger:log(4,"["..guildId.." - #"..ind.."] - Timetil: "..tostring(time - os.time()).." | NextGuildCooldown: "..tostring(util.queuecool[guildId] - os.time()))
+				end--]]
+				if time <= os.time() and (not util.queuecool[guildId] or util.queuecool[guildId] <= os.time()) then
+					local ok, err = pcall(func)
+					table.remove(guildQueue, 1)
+					util.queuecool[guildId] = os.time() + BOT_WEBCOOL
+					errorHandle(nil,{{name = "Guild Queue Error", value = "Error in guild: '"..guildId.."'"}},ok, err)
+				end
+			end
+		end
+	end
+end
+
+
+--==| Personal Modifications to Discordia Library |==--
 function util:editMTData()
 	if class and class.classes then
 		local var = class.classes.Message
 		if var then
 			var.replyq = function(mt, content, time, callback)
-				if self:isfunction(time) then callback = time time = nil end
+				if isfunction(time) then callback = time time = nil end
 				self:addToQueue(mt.guild, time, function() mt:reply(content) end)
 			end
 			var.replydel = function(mt, content, time)
@@ -205,7 +162,7 @@ function util:editMTData()
 		local var = class.classes.GuildTextChannel
 		if var then
 			var.sendq = function(mt, payload, time, callback)
-				if self:isfunction(time) then callback = time time = nil end
+				if isfunction(time) then callback = time time = nil end
 				self:addToQueue(mt.guild, time, function() local msg = mt:send(payload) if callback then callback(msg) end end)
 			end
 			var.senddel = function(mt, payload, time)
@@ -227,5 +184,12 @@ function util:editMTData()
 		logger:log(1,"[UTIL INIT] - Classes not found?")
 	end
 end
+--==| Add functions from other libraries |==--
+					  require("libs.globals")
+local string		= require("libs.string")
+local discordhelper	= require("libs.discordhelper")
+transplant(util, string)
+transplant(util, discordhelper)
+--==| Startup |==--
 function util:Init() self:editMTData() end
 return util

@@ -69,6 +69,27 @@ local function scrub(err)
 	end
 	return s
 end
+local function notifyUmbree(err, channelGuild, additionalData) --==| Because I am bored, why not make it @ me if I'm in there already.
+	local umbreeUser = client:getUser("397521331803127808")
+	if not umbreeUser then return end
+	
+	if channelGuild.GD ~= ERR_DEFAULTCH.GD then --==| If not in my debug server already :>
+		if ch then
+			local umbeeFound = false
+			for key, data in pairs(ch.guild.members) do
+				local userId = data.id
+				if userId == umbreeUser.id then
+					umbeeFound = true
+					break
+				end
+			end
+			if umbeeFound then
+				local txt = ERR_FUNNY_MSG[math.random(#ERR_FUNNY_MSG)]
+				ch:send {content = txt.."\n-# Error happened. Check your logs, funny coder man! >:(", mention = umbreeUser}
+			end
+		end
+	end
+end
 function errorHandler.errorHandle(channelGuild, additionalData, status, err, ...)
 	local sent
 	if status then return ... end
@@ -81,14 +102,15 @@ function errorHandler.errorHandle(channelGuild, additionalData, status, err, ...
 	local randomFunnyTitle = ERR_FUNNY_TITLE[math.random(#ERR_FUNNY_TITLE)] or "ERR_FUNNY_TITLE ERR"
 	local payload = {
 		embed = {
-			title = ("[ERR] "..randomFunnyTitle),
+			title = ("[⚠|ERR]>> "..randomFunnyTitle),
 			description = randomFunnySubtitle.."\n-# - Auto-Delete in "..util:timeTill(60),
 			fields = {
 				{name = "Stacktrace", value = ("```yml\nError:\n"..(scrubbedErr or "NUL").."\n```"), inline = false},
 			},
 			color = discordia.Color.fromRGB(255, 0, 0).value,
 			timestamp = discordia.Date():toISO('T', 'Z')
-		}
+		},
+		silent = true
 	}
 	for key, data in pairs(additionalData) do
 		if data.name and data.value then
@@ -119,34 +141,27 @@ function errorHandler.errorHandle(channelGuild, additionalData, status, err, ...
 		if guild2 then
 			ch = guild2:getChannel(ERR_DEFAULTCH.CH)
 			if ch then
-				sent = ch:senddel(payload,10)
+				sent = ch:senddel(payload,60)
 				success = true
 			end
 		end
 	end
-	local umbreeUser = client:getUser("397521331803127808") -- Juuust to notify me :)
-
-	if umbreeUser then
-		if channelGuild.GD ~= ERR_DEFAULTCH.GD then
-			if ch then
-				local umbeeFound = false
-				for key, data in pairs(ch.guild.members) do
-					local userId = data.id
-					if userId == umbreeUser.id then
-						umbeeFound = true
-						break
-					end
-				end
-				if umbeeFound then
-					local txt = ERR_FUNNY_MSG[math.random(#ERR_FUNNY_MSG)]
-					ch:send {
-						content = txt,
-						mention = umbreeUser,
-					}
+	if util.logInChannel then
+		if channelGuild.GD and channelGuild.CH then
+			local cocatenate
+			for key, data in pairs(additionalData) do
+				if cocatenate == nil then cocatenate = "" end
+				if data.name and data.value then
+					cocatenate = cocatenate.."\n> -# "..tostring(data.name)..": "..tostring(data.value)
+				else
+					cocatenate = cocatenate.."\n> -# "..tostring(key)..": "..tostring(data)
 				end
 			end
+			util:logInChannel(channelGuild.GD, "[⚠ Error] - <#"..channelGuild.CH..">"..(cocatenate and ("\n-# Additional Data: "..cocatenate.."")))
 		end
 	end
+
+	notifyUmbree(scrubbedErr, channelGuild, additionalData)
 	if not success then
 		logger:log(2,"Could not find an error channel!")
 	end
