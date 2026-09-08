@@ -1,7 +1,11 @@
-local moduleutil = {}
+local mutil = {}
 
-function moduleutil:addNewTicket()
-
+function mutil:addNewTicket()
+	--
 end
 
-return moduleutil
+function mutil:newUser(oMember)
+	--
+end
+
+return mutil

@@ -23,17 +23,25 @@ m.commands["addlogchannel"] = {
 		local guildId = message.guild.id
 		BOT_STORAGE[guildId].logChannel = message.channel.id
 		saveData()
-		message:replydel("@silent Channel successfully marked as a log channel for "..message.guild.name..".",10)
+		message:replydel(util:buildEmbedPayload(true, "Log Channel Registered", "This channel has been successfully registered as a log channel for this server.\n-# - Self deleting "..util:timeTill(15), Color(0, 100, 255)),15)
 		message:delete()
 	end
 }
 m.util = {}
 function m.util:logInChannel(guildId, payload)
 	if not guildId or not payload then return end
+	BOT_STORAGE[guildId] = BOT_STORAGE[guildId] or {}
 	local logChannel = BOT_STORAGE[guildId].logChannel
 	if logChannel then
 		local ch = client:getChannel(logChannel)
 		if ch then
+			if istype(payload, "table") then
+				if payload.silent == nil then
+					payload.silent = true
+				end
+			elseif istype(payload, "string") then
+				payload = {content = payload, silent = true}
+			end
 			ch:sendq(payload,nil,nil,true)
 		end
 	end
