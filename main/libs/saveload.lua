@@ -163,16 +163,12 @@ end
 local SAVE_WAITLIST = {}
 function util:waittosave(sGuildId)
 	local function waitsave(sGuildId)
-		print("waittosave",sGuildId)
 		if not SAVE_WAITLIST[sGuildId] then
-			print("- Waiting, addendum")
 			SAVE_WAITLIST[sGuildId] = os.time() + 1.00
 		elseif SAVE_WAITLIST[sGuildId] <= os.time() then
-			print("- saving!")
 			util:saveDataDisk(sGuildId)
 			SAVE_WAITLIST[sGuildId] = nil
 		else
-			print("- Waiting, added")
 			SAVE_WAITLIST[sGuildId] = os.time() + 1.00
 		end
 	end
