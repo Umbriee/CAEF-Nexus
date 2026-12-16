@@ -176,7 +176,7 @@ local function handleHelpCommand(message, args)
 			-- silent, title, description, color, fields, footer, thumbnail, image, author, timestamp
 		local payload = util:buildEmbedPayload(true, emoji1.." "..client.user.name.." - Available Modules! "..emoji2, table.concat({
 			"Type `"..BOT_PREFIX.."help [module]` for more info!",
-			"-# I have a Github where my code is publicly shown [here](https://github.com/Umbriee/CAEF-Nexus/tree/DoW-master) if you are curious about anything, or wish to give me feedback!",
+			"-# I have a Github where my code is publicly shown [here](https://github.com/Umbriee/CAEF-Nexus) if you are curious about anything, or wish to give me feedback!",
 			"-# Will delete message to keep channel clean "..util:timeTill(120)
 		},"\n"), Color(114, 137, 218),{},nil,nil,nil,author)
 		for key, module in pairs(moduleRegistry) do
