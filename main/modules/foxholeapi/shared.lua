@@ -2,8 +2,7 @@ local m = {}
 m.module = {
 	name	= "Foxhole API",
 	desc	= "Contacts the official Foxhole api for current wartime data! If.. If only it gave better info.",
-	version	= "1.0",
-	hidehelp = true
+	version	= "1.0"
 }
 m.commands = {}
 m.commands["warapi"] = {
@@ -29,7 +28,7 @@ m.util.APICall = {
 	}
 }
 local function http_get(url)
-	logger:log(3,"Grabbing http data: '"..url.."'")
+	Log(3,"Grabbing http data: '"..url.."'")
 	local res, body = http.request("GET", url)
 	if not res then return nil, "HTTP request failed" end
 	if res.code ~= 200 then return nil, ("HTTP %d"):format(res.code) end
@@ -38,7 +37,7 @@ local function http_get(url)
 	return parsed
 end
 local function cached_fetch(key, url, cooldown, cache_table, forced, fallback)
-	logger:log(3,"Returning cached fetch: '"..tostring(key).."', '"..tostring(url).."'")
+	Log(3,"Returning cached fetch: '"..tostring(key).."', '"..tostring(url).."'")
 	forced = forced == true
 	local entry_ts = cache_table.ts[key] or 0
 	local age = os.time() - entry_ts
@@ -54,6 +53,7 @@ local function cached_fetch(key, url, cooldown, cache_table, forced, fallback)
 	return cache_table.data[key] or fallback or nil
 end
 function m.util.buildAPIEmbed()
+	local orders,shared = util:useEmoji("Orders"),util:useEmoji("shared")
 	local warapi = util.grabWarAPI()
 	local fields = {}
 	table.insert(fields, {name = "Time:", value = "Started: <t:"..(math.ceil(warapi.conquestStartTime / 1000))..":R>"..(warapi.conquestEndTime and (", Ended: <t:"..(math.ceil(warapi.conquestEndTime / 1000))..":R>") or ""), inline = false})
@@ -65,7 +65,7 @@ function m.util.buildAPIEmbed()
 	end
 	return {
 		embed = {
-			title = ("<:Orders:1501481297544220673> War-"..(warapi.warNumber or 0).." data <:shared:1501481298672484412>"),
+			title = (orders.." War-"..(warapi.warNumber or 0).." data "..shared),
 			description = "Wartime data\n-# Do `!warapi` to update this",
 			fields = fields,
 			color = discordia.Color.fromRGB(94, 180, 121).value,
@@ -75,7 +75,7 @@ function m.util.buildAPIEmbed()
 end
 function m.util.updateAPIEmbed(channelObj)
 	local payload = util.buildAPIEmbed()
-	local saved = BOT_STORAGE[channelObj.guild.id].savedAPI or {}
+	local saved = util:getData(channelObj.guild.id, "savedAPI")
 	if saved.messageId and saved.channelId then
 		local ok, err = safeCall(function()
 			local data = message
@@ -91,7 +91,7 @@ function m.util.updateAPIEmbed(channelObj)
 			end)
 			return true
 		end)
-		if ok then saveData(); return end
+		if ok then return end
 	end
 	local target = channelObj
 	if not target then
@@ -99,8 +99,7 @@ function m.util.updateAPIEmbed(channelObj)
 	end
 	if not target then return end
 	target:sendq(payload,function(sent)
-		BOT_STORAGE[channelObj.guild.id].savedAPI = { channelId = target.id, messageId = sent.id }
-		saveData()
+		util:setData(channelObj.guild.id, "savedAPI", { channelId = target.id, messageId = sent.id })
 	end)
 end
 function m.util.grabWarAPI(opts)

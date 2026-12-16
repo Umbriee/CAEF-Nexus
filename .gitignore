@@ -2,6 +2,7 @@ docs
 main/gateway.json
 main/discordia.log
 
+main/modules/materials/recipes
 main/privateStorage
 .gitignore
 deps

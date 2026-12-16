@@ -23,12 +23,13 @@ m.commands["stockpile"] = {
 			message:replydel("Usage: !stockpile [name] [location or newly refreshed time] [code] <time remaining or 2d1h>")
 			message:delete(); return
 		end
-		if not BOT_STORAGE[guild.id].stockpileChannel then
+		local stockpileChannel = util:getData(guild.id, "stockpileChannel")
+		if not stockpileChannel then
 			message:replydel("No stockpile channel found in server registry, add with `!addstockpilechannel`!")
 			message:delete(); return
 		end
-		BOT_STORAGE[guild.id].stockpiles = BOT_STORAGE[guild.id].stockpiles or {}
-		local existing = BOT_STORAGE[guild.id].stockpiles[key]
+		local stockpiles = util:getData(guild.id, "stockpiles") or {}
+		local existing = stockpiles[key]
 		local function isTimeFormat(s)
 			if not s then return false end
 			-- crude check: contains d or h or m or ":" or is all digits (e.g., "2h", "90m", "01:30")
@@ -66,13 +67,22 @@ m.commands["stockpile"] = {
 			message:replydel("Stockpile: [" .. build.name .. " @ "..build.loc.."] updated; expires " .. util:unixTimestamp(build.expireTime))
 		else
 			if not location then
-			message:replydel("No existing stockpile named '"..name.."' found. Provide a location to create: Usage: !stockpile [name] [location] [code] <time>")
-			message:delete(); return
+				message:replydel("No existing stockpile named '"..name.."' found. Provide a location to create: Usage: !stockpile [name] [location] [code] <time>")
+				message:delete(); return
 			end
 			util.updateStockpileEmbed(guild.id, { name = name, loc = location, code = code, expireTime = expireTime })
 			message:replydel("Stockpile: [" .. name .. " - " .. location .. "] added to registry, will expire " .. util:unixTimestamp(expireTime))
 		end
 		message:delete()
+	end
+}
+m.commands["allstockpiles"] = {
+	cmd = "allstockpiles",
+	abbreviation = "asp", -- May make it easier to type out.
+	helper = "allstockpiles -- displays all registered stockpiles.",
+	fields = {},
+	func = function(message, args)
+		print("lorem ipsum")
 	end
 }
 m.commands["rmvstockpile"] = {
@@ -86,22 +96,24 @@ m.commands["rmvstockpile"] = {
 			message:replydel("Usage: !rmvstockpile [name]")
 			message:delete(); return
 		end
-		if BOT_STORAGE[message.guild.id].stockpiles[key] then
+		local stockpiles = util:getData(message.guild.id, "stockpiles") or {}
+		local stockpileChannel = util:getData(message.guild.id, "stockpileChannel")
+		if stockpiles[key] then
 			if util.stockpileAlerts[key] then
 				util.stockpileAlerts[key] = nil
 			end
-			if BOT_STORAGE[message.guild.id].stockpiles[key].messageId then
-				local msg = util:grabmsg(message.guild.id,BOT_STORAGE[message.guild.id].stockpileChannel.channelId,BOT_STORAGE[message.guild.id].stockpiles[key].messageId)
+			if stockpiles[key].messageId and stockpileChannel then
+				local msg = util:grabmsg(message.guild.id, stockpileChannel.channelId, stockpiles[key].messageId)
 				if msg then
 					msg:delete()
 				end
 			end
-			BOT_STORAGE[message.guild.id].stockpiles[key] = nil
+			stockpiles[key] = nil
+			util:setData(message.guild.id, "stockpiles", stockpiles)
 			message:replydel("Deleting "..name.." from stockpile entry..")
 		else
 			message:replydel("Entry, "..name..", not found?")
 		end
-		saveData()
 		message:delete()
 	end
 }
@@ -111,8 +123,7 @@ m.commands["addstockpilechannel"] = {
 	perms = {"manageChannels"},
 	func = function(message, args)
 		local guildId, channelId = message.guild.id, message.channel.id
-		BOT_STORAGE[guildId].stockpileChannel = {guildId = guildId, channelId = channelId}
-		saveData()
+		util:setData(guildId, "stockpileChannel", {guildId = guildId, channelId = channelId})
 		message:replyq("Channel successfully marked as a stockpile channel for "..message.guild.name..". Use `!stockpile` to begin")
 		message:delete()
 	end
@@ -120,22 +131,22 @@ m.commands["addstockpilechannel"] = {
 m.util = {}
 m.util.stockpileAlerts = {}
 function m.util.buildStockpileEmbed(guildObj, data)
-	return {
-		embed = {
-			title = ("<:Orders:1501481297544220673> "..data.name.." | "..data.loc),
-			description = "Stockpile code: `"..data.code.."` expires in "..util:unixTimestamp(data.expireTime),
-			fields = {},
-			color = discordia.Color.fromRGB(94, 180, 121).value,
-			timestamp = discordia.Date():toISO('T','Z')
-		}
-	}
+	local orders = util:useEmoji("Orders")
+	return util:buildEmbedPayload(true,
+		(orders.." "..data.name.." | "..data.loc),
+		("Stockpile code: `"..data.code.."` expires in "..util:unixTimestamp(data.expireTime)),
+		Color(94, 180, 121),
+		nil,nil,nil,nil,nil,
+		discordia.Date():toISO('T','Z')
+	)
 end
 function m.util.updateStockpileEmbed(guildId, data)
-	if not BOT_STORAGE[guildId].stockpileChannel then logger:log(2,"Tried to update a stockpile without a Stockpile Channel Cached") return end
+	local stockpileChannel = util:getData(guildId, "stockpileChannel")
+	if not stockpileChannel then Log(2,"Tried to update a stockpile without a Stockpile Channel Cached") return end
 	local guild = client:getGuild(guildId)
 	local payload = util.buildStockpileEmbed(guild,data)
 	if guild then
-		local ch = guild:getChannel(BOT_STORAGE[guildId].stockpileChannel.channelId)
+		local ch = guild:getChannel(stockpileChannel.channelId)
 		if ch then
 			if data.messageId then
 				local chan = ch
@@ -145,22 +156,25 @@ function m.util.updateStockpileEmbed(guildId, data)
 						msg:setContent(payload.content or "")
 						msg:setEmbed(payload.embed)
 						data.messageId = msg.id
-						BOT_STORAGE[guildId].stockpiles[data.name:lower()] = data
-						saveData()
+						local stockpiles = util:getData(guildId, "stockpiles") or {}
+						stockpiles[data.name:lower()] = data
+						util:setData(guildId, "stockpiles", stockpiles)
 						return true
 					else
 						local sent = chan:send(payload)
 						data.messageId = sent.id
-						BOT_STORAGE[guildId].stockpiles[data.name:lower()] = data
-						saveData()
+						local stockpiles = util:getData(guildId, "stockpiles") or {}
+						stockpiles[data.name:lower()] = data
+						util:setData(guildId, "stockpiles", stockpiles)
 						return true
 					end
 				end)
 			else
 				ch:sendq(payload,function(sent)
 					data.messageId = sent.id
-					BOT_STORAGE[guildId].stockpiles[data.name:lower()] = data
-					saveData()
+					local stockpiles = util:getData(guildId, "stockpiles") or {}
+					stockpiles[data.name:lower()] = data
+					util:setData(guildId, "stockpiles", stockpiles)
 				end)
 				return true
 			end
@@ -172,54 +186,47 @@ m.event["min"] = function(now)
 	local guildObj
 	local channelObj
 	local txt
-	local ok, status = safeCall(function() 
-		for key, data in pairs(BOT_STORAGE) do
-			guildObj = client:getGuild(key)
-			if guildObj then
-				if data.stockpileChannel then
-					channelObj = guildObj:getChannel(data.stockpileChannel.channelId)
-					if channelObj then
-						if data.stockpiles then
-							local int = 0
-							for key2, data2 in pairs(data.stockpiles) do
-								int = int + 1
-								if data2.expireTime then
-									if (data2.expireTime - 18000) <= os.time() then
-										if data2.expireTime <= os.time() then
-											local alert = util.stockpileAlerts[key2]
-											if not alert then
-												util.stockpileAlerts[key2] = true
-												txt = "`[⚠Alert]` - Stockpile, "..data2.name.." in "..data2.loc..", digitially expired.\n-# Use `!stockpile "..data2.name.." 2d1h` or whatever the time may be to refresh this.\n-# Or `!rmvstockpile "..data2.name.."` to delete it."
-												logger:log(4,("["..guildObj.name.."] - "..txt))
-												channelObj:senddel(txt,3600)
-											end
-										else
-											local alert = util.stockpileAlerts[key2]
-											if not alert then
-												util.stockpileAlerts[key2] = os.time()
-												txt = "`[⚠Alert]` - Stockpile, "..data2.name.." in "..data2.loc..", is about to expire. "..util:unixTimestamp(data2.expireTime).."\n-# Use `!stockpile "..data2.name.." 2d1h` or whatever the time may be to refresh this."
-												logger:log(4,("["..guildObj.name.."] - "..txt))
-												channelObj:senddel(txt,3600)
-											else
-												if type(alert) == "number" then
-													if (os.time() - alert) >= 3600 then
-														util.stockpileAlerts[key2] = os.time()
-														txt = "`[⚠Reminder]` - Stockpile, "..data2.name.." in "..data2.loc..", still expiring soon. "..util:unixTimestamp(data2.expireTime).."\n-# Use `!stockpile "..data2.name.." 2d1h` to refresh."
-														logger:log(4,("["..guildObj.name.."] - "..txt))
-														channelObj:senddel(txt,3600)
-													end
-												else
-													error("util.stockpileAlerts["..key2.."] is type "..type(alert).."! Did it expire and get refreshed?")
-												end
-											end
-										end
+	local ok, status = safeCall(function()
+		for currentGuild in client.guilds:iter() do
+			guildObj = currentGuild
+			local guildId = guildObj.id
+			local stockpileChannel = util:getData(guildId, "stockpileChannel")
+			local stockpiles = util:getData(guildId, "stockpiles") or {}
+			if stockpileChannel then
+				channelObj = guildObj:getChannel(stockpileChannel.channelId)
+				if channelObj then
+					for key2, data2 in pairs(stockpiles) do
+						if data2.expireTime and (data2.expireTime - 18000) <= os.time() then
+							if data2.expireTime <= os.time() then
+								local alert = util.stockpileAlerts[key2]
+								if not alert then
+									util.stockpileAlerts[key2] = true
+									txt = "`[⚠Alert]` - Stockpile, "..data2.name.." in "..data2.loc..", digitially expired.\n-# Use `!stockpile "..data2.name.." 2d1h` or whatever the time may be to refresh this.\n-# Or `!rmvstockpile "..data2.name.."` to delete it."
+									Log(4,("["..guildObj.name.."] - "..txt))
+									channelObj:senddel(txt,3600)
+								end
+							else
+								local alert = util.stockpileAlerts[key2]
+								if not alert then
+									util.stockpileAlerts[key2] = os.time()
+									txt = "`[⚠Alert]` - Stockpile, "..data2.name.." in "..data2.loc..", is about to expire. "..util:unixTimestamp(data2.expireTime).."\n-# Use `!stockpile "..data2.name.." 2d1h` or whatever the time may be to refresh this."
+									Log(4,("["..guildObj.name.."] - "..txt))
+									channelObj:senddel(txt,3600)
+								elseif type(alert) == "number" then
+									if (os.time() - alert) >= 3600 then
+										util.stockpileAlerts[key2] = os.time()
+										txt = "`[⚠Reminder]` - Stockpile, "..data2.name.." in "..data2.loc..", still expiring soon. "..util:unixTimestamp(data2.expireTime).."\n-# Use `!stockpile "..data2.name.." 2d1h` to refresh."
+										Log(4,("["..guildObj.name.."] - "..txt))
+										channelObj:senddel(txt,3600)
 									end
+								else
+									error("util.stockpileAlerts["..key2.."] is type "..type(alert).."! Did it expire and get refreshed?")
 								end
 							end
 						end
 					end
 				end
-			else logger:log(3,"Unknown guild found '%s'",tostring(key)) end
+			end
 		end
 	end)
 	errorHandle({CH = (channelObj and channelObj.id or nil), GD = (guildObj and guildObj.id or nil)}, (txt and {{name = "Latest Message", value = txt}} or nil),ok, status)

@@ -8,12 +8,12 @@ commands["create"] = {
 		local sp = util:parseNumber(args[3])
 		local cons = util:parseNumber(args[4])
 		if not sp or not cons then message:delete() message:replydel("Invalid, or too few, fields: !create Name [stockpile(num)] [consumption(num)]") return end
-		local e = { name = name, stockpile = sp or 0, consumption = cons or nil, isGenerator = false, lastUpdate = os.time() }
-		util.computeDerived(e, message.guild.id)
-		e.nonce = tostring(os.time()) .. tostring(math.random(1000,9999))
-		BOT_STORAGE[message.guild.id].upkeepEntries = BOT_STORAGE[message.guild.id].upkeepEntries or {}
-		BOT_STORAGE[message.guild.id].upkeepEntries[e.nonce] = e
-		saveData()
+		local entry = {name = name, stockpile = sp or 0, consumption = cons or nil, isGenerator = false, lastUpdate = os.time() }
+		util.computeDerived(entry, message.guild.id)
+		entry.nonce = tostring(os.time()) .. tostring(math.random(1000,9999))
+		local entries = util:getData(message.guild.id, "upkeepEntries") or {}
+		entries[entry.nonce] = entry
+		util:setData(message.guild.id, "upkeepEntries", entries)
 		util.updateSummaryMessage(message.channel)
 		message:delete()
 	end
@@ -32,13 +32,12 @@ commands["creategen"] = {
 		calls = tonumber(args[idx])
 		rtime = util:parseTime(args[idx+1])
 		if not (calls and rtime) then message:replydel("Invalid arguments? Example: !creategen GenN 2.0k 30 1:30",10); message:delete(); return end
-		local e = { name = name, stockpile = sp or 0, recipeCalls = calls, recipeMins = rtime, consumption = nil, isGenerator = true, lastUpdate = os.time() }
-		util.computeDerived(e, message.guild.id)
-		e.nonce = tostring(os.time()) .. tostring(math.random(1000,9999))
-		BOT_STORAGE[message.guild.id] = BOT_STORAGE[message.guild.id] or {}
-		BOT_STORAGE[message.guild.id].upkeepEntries = BOT_STORAGE[message.guild.id].upkeepEntries or {}
-		BOT_STORAGE[message.guild.id].upkeepEntries[e.nonce] = e
-		saveData()
+		local entry = { name = name, stockpile = sp or 0, recipeCalls = calls, recipeMins = rtime, consumption = nil, isGenerator = true, lastUpdate = os.time() }
+		util.computeDerived(entry, message.guild.id)
+		entry.nonce = tostring(os.time()) .. tostring(math.random(1000,9999))
+		local entries = util:getData(message.guild.id, "upkeepEntries") or {}
+		entries[entry.nonce] = entry
+		util:setData(message.guild.id, "upkeepEntries", entries)
 		util.updateSummaryMessage(message.channel)
 		message:delete()
 	end
@@ -48,14 +47,20 @@ commands["update"] = {
 	helper = "update [name] [stockpile] <consumption> <Time M:SS (generator only)>",
 	fields = {"string","number","number","time"},
 	func = function(message, args)
-		if not BOT_STORAGE[message.guild.id].upkeepEntries then
+		local entries = util:getData(message.guild.id, "upkeepEntries") or {}
+		if not next(entries) then
 			message:replydel("No sites found in server data. Type `!create` or `!creategen`for more info.")
 			return
 		end
 		local name = args[2]
 		if not name then message:replydel("Usage: !update [Name] [stockpile] [consumption] [Time(gen only)]")  else
 			local entry;  
-			for _,v in pairs(BOT_STORAGE[message.guild.id].upkeepEntries) do if v.name:lower() == name:lower() then entry = v; break end end
+			for _, storedEntry in pairs(entries) do
+				if storedEntry.name and storedEntry.name:lower() == name:lower() then
+					entry = storedEntry
+					break
+				end
+			end
 			if not entry then 
 				message:replydel("Entry, "..name..", not found?")
 			else
@@ -78,7 +83,7 @@ commands["update"] = {
 				end
 				entry.lastUpdate = os.time()
 				util.computeDerived(entry, message.guild.id)
-				saveData()
+				util:setData(message.guild.id, "upkeepEntries", entries)
 				util.updateSummaryMessage(message.channel)
 			end
 		end
@@ -90,7 +95,8 @@ commands["remove"] = {
 	helper = "remove [site]",
 	fields = {"string"},
 	func = function(message, args)
-		if not BOT_STORAGE[message.guild.id].upkeepEntries then
+		local entries = util:getData(message.guild.id, "upkeepEntries") or {}
+		if not next(entries) then
 			message:replydel("No sites found in server data. Type `!create` or `!creategen`for more info.")
 			return
 		end
@@ -99,19 +105,19 @@ commands["remove"] = {
 			message:replydel("Usage: !remove [Site]",10)
 		else
 			local foundKey, entry
-			for k, v in pairs(BOT_STORAGE[message.guild.id].upkeepEntries) do
-				if v.name and v.name:lower() == name:lower() then
-				foundKey, entry = k, v
+			for key, storedEntry in pairs(entries) do
+				if storedEntry.name and storedEntry.name:lower() == name:lower() then
+				foundKey, entry = key, storedEntry
 				break
 				end
 			end
 			if not foundKey then
 				message:replydel("Entry, "..name..", not found?",10)
 			else
-				local site = BOT_STORAGE[message.guild.id].upkeepEntries[foundKey]
+				local site = entries[foundKey]
 				util:logInChannel(message.guild.id,"Removing site '"..site.name.."'")
-				BOT_STORAGE[message.guild.id].upkeepEntries[foundKey] = nil
-				saveData()
+				entries[foundKey] = nil
+				util:setData(message.guild.id, "upkeepEntries", entries)
 				util.updateSummaryMessage(message.channel)
 			end
 		end
@@ -123,11 +129,12 @@ commands["upkeepsummary"] = {
 	helper = "upkeepSummary -- changes or moves the upkeepSummary",
 	perms = {"manageChannels"},
 	func = function(message, args)
-		if not BOT_STORAGE[message.guild.id].upkeepEntries then
+		local entries = util:getData(message.guild.id, "upkeepEntries") or {}
+		if not next(entries) then
 			message:replydel("No sites found in server data. Type `!create` or `!creategen`for more info.")
 			return
 		end
-		local saved = BOT_STORAGE[message.guild.id].savedSummary or {}
+		local saved = util:getData(message.guild.id, "savedSummary") or {}
 		if saved.messageId and saved.channelId then
 			local ch = client:getChannel(saved.channelId)
 			if ch then
@@ -140,8 +147,7 @@ commands["upkeepsummary"] = {
 		local payload = util.buildSummaryEmbed(message.guild.id)
 		local data = message
 		message.channel:sendq(payload, function(sent)
-			BOT_STORAGE[data.guild.id].savedSummary = { channelId = data.channel.id, messageId = sent.id }
-			saveData()
+			util:setData(data.guild.id, "savedSummary", { channelId = data.channel.id, messageId = sent.id })
 		end)
 		message:delete()
 	end

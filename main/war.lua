@@ -1,16 +1,16 @@
 --[[
-///////////////////////////////////////////////////////////////////////
-//  █████  █████                 █████        ███████     █████████  //
-// ▒▒███  ▒▒███                 ▒▒███       ███▒▒▒▒▒███  ███▒▒▒▒▒███ //
-//  ▒███   ▒███  █████████████   ▒███████  ███     ▒▒███▒███    ▒▒▒  //
-//  ▒███   ▒███ ▒▒███▒▒███▒▒███  ▒███▒▒███▒███      ▒███▒▒█████████  //
-//  ▒███   ▒███  ▒███ ▒███ ▒███  ▒███ ▒███▒███      ▒███ ▒▒▒▒▒▒▒▒███ //
-//  ▒███   ▒███  ▒███ ▒███ ▒███  ▒███ ▒███▒▒███     ███  ███    ▒███ //
-//  ▒▒████████   █████▒███ █████ ████████  ▒▒▒███████▒  ▒▒█████████  //
-//   ▒▒▒▒▒▒▒▒   ▒▒▒▒▒ ▒▒▒ ▒▒▒▒▒ ▒▒▒▒▒▒▒▒     ▒▒▒▒▒▒▒     ▒▒▒▒▒▒▒▒▒   //
-//      Umbree's Lua Discord Bot Handler | Version: Something.       //
-//                 For use in modularity | Copyright: I.. Dunno.     //
-///////////////////////////////////////////////////////////////////////
+	///////////////////////////////////////////////////////////////////////
+	//  █████  █████                 █████        ███████     █████████  //
+	// ▒▒███  ▒▒███                 ▒▒███       ███▒▒▒▒▒███  ███▒▒▒▒▒███ //
+	//  ▒███   ▒███  █████████████   ▒███████  ███     ▒▒███▒███    ▒▒▒  //
+	//  ▒███   ▒███ ▒▒███▒▒███▒▒███  ▒███▒▒███▒███      ▒███▒▒█████████  //
+	//  ▒███   ▒███  ▒███ ▒███ ▒███  ▒███ ▒███▒███      ▒███ ▒▒▒▒▒▒▒▒███ //
+	//  ▒███   ▒███  ▒███ ▒███ ▒███  ▒███ ▒███▒▒███     ███  ███    ▒███ //
+	//  ▒▒████████   █████▒███ █████ ████████  ▒▒▒███████▒  ▒▒█████████  //
+	//   ▒▒▒▒▒▒▒▒   ▒▒▒▒▒ ▒▒▒ ▒▒▒▒▒ ▒▒▒▒▒▒▒▒     ▒▒▒▒▒▒▒     ▒▒▒▒▒▒▒▒▒   //
+	//      Umbree's Lua Discord Bot Handler | Version: Something.       //
+	//                 For use in modularity | Copyright: I.. Dunno.     //
+	///////////////////////////////////////////////////////////////////////
 --]]
 global = _G
 	--==[ Bot Config ]==--
@@ -30,41 +30,16 @@ global.class			= discordia.class
 global.logger			= discordia.Logger(4, "%Y-%m-%d %H:%M:%S", nil)
 global.clock			= discordia.Clock()
 global.permissions		= discordia.Permissions() -- unused? Maybe?
-function global.safeCall(func) local status, err = xpcall(func, debug.traceback); return status, err end
+global.BOT_READY		= false
+function global.safeCall(func) local status, err = xpcall(func, debug.traceback); return status, err end -- Only way for me to get a traceback. Perhaps I am too small brained to figure out how to properly use it? Either way, works for me, I don't fix
 	--==[ Global Vars ]==--
 global.BOT_STORAGE		= {}
-function loadData()
-	if not BOT_SAVEDATA then
-		print("Error: BOT_SAVEDATA path not defined")
-		return
-	end
-	local f = io.open(BOT_SAVEDATA, 'r')
-	if not f then
-		print("No saved data found or unable to open file")
-		return
-	end
-	local content = f:read('*a')
-	f:close()
-	if not content or content == "" then
-		print("File is empty")
-		return
-	end
-	local ok, t = safeCall(function() return json.decode(content) end)
-	if ok and t then
-		print("Data loaded successfully!")
-		global.BOT_STORAGE = t
-	else
-		print("Failed to decode JSON:", t)
-	end
-end
-function global.saveData() local f=io.open(global.BOT_SAVEDATA,'w') if f then f:write(json.encode(global.BOT_STORAGE)); f:close() end end
-loadData()
-
 	--==[ Load Preliminary Library Utility Functions ]==--
 global.util			= require("libs.util")
 util.errorHandler	= require("libs.error")
 global.errorHandle = util.errorHandler.errorHandle
 util:Init()
+
 	--==[ Load Modules ]==--
 moduleRegistry	= {}
 commandRegistry	= {}
@@ -72,9 +47,9 @@ eventRegistry	= {}
 
 local handledEvents = {
 	["sec"]					= true,
-	["memberJoin"]			= true,
-	["memberLeave"]			= true,
+	["min"]					= true,
 	["messageCreate"]		= true,
+	["preMessageCreate"]	= true,
 	["ready"]				= true
 }
 local function loadModule(modulePath)
@@ -98,20 +73,33 @@ local function loadModule(modulePath)
 	end
 	return module
 end
+local function runModuleEvent(eventStr,...)
+	if not eventRegistry[eventStr] then return end
+	for _,event in pairs(eventRegistry[eventStr]) do
+		local func,module = event.func, event.module
+		if func and isfunction(func) then
+			util:SetCurrentModule(event.module)
+			func(...)
+			util:ResetCurrentModule()
+		end
+	end
+end
 fs.readdir(BOT_MODULES, function(err, potentialModules)
 	if err then logger:log(1,err) return end
 	for _, name in ipairs(potentialModules) do
 		local path = BOT_MODULES .. "/" .. name
+		util:SetCurrentModule(name)
 		local module = loadModule(path)
 		if module then
 			moduleRegistry[name] = module
-			if module.init and util:isfunction(module.init) then module.init() end
+			if module.init and isfunction(module.init) then module.init() end
 			if module.commands then
 				for cmd, data in pairs(module.commands) do
-					if not commandRegistry[key] then
+					if not commandRegistry[cmd] then
+						data.module = name
 						commandRegistry[cmd] = data
 					else
-						logger:log(1,"["..name.."] - Trying to register a command with the same command as another! ".. (tostring(cmd) or tostring(data) or "ERR"))
+						logger:log(1,"["..name.."] - Trying to register a command thats the same as another! ".. (tostring(cmd) or tostring(data) or "ERR"))
 					end
 				end
 			end
@@ -133,14 +121,22 @@ fs.readdir(BOT_MODULES, function(err, potentialModules)
 			end
 		end
 	end
-end)
-local function runModuleEvent(eventStr,...)
-	if not eventRegistry[eventStr] then return end
-	for _,event in pairs(eventRegistry[eventStr]) do
-		local func,module = event.func, event.module
-		if func and util:isfunction(func) then func(...) end
+	for event, eventDatum in pairs(eventRegistry) do
+		if not handledEvents[event] then
+			for key, datum in pairs(eventDatum) do
+				if key == "module" then
+					-- continue
+				elseif type(datum) == "table" then
+					logger:log(4,"Unhandled Event: "..datum.module.." - "..event..". Making a function for it..")
+					local func = function(...) runModuleEvent(event, ...) end
+					client:on(event, func)
+					handledEvents[event] = true
+				end
+			end
+		end
 	end
-end
+	util:ResetCurrentModule()
+end)
 	--==[ Discord Events RegisterYeh. ]==--
 local function parseArgsFromContent(content)
 	local s = content:sub(2)
@@ -173,8 +169,59 @@ local function parseArgsFromContent(content)
 	end
 	return args
 end
-client:enableIntents(discordia.enums.gatewayIntent.messageContent)
+local function handleHelpCommand(message, args)
+	local emoji1,emoji2,author = util:useEmoji("logoColonial64"), util:useEmoji("logoWarden64"),util:buildEmbedAuthor("Sent from: "..util:getName(message.member),nil,message.author.avatarURL)
+	if not args[2] then
+			--== Main help menu ==--
+			-- silent, title, description, color, fields, footer, thumbnail, image, author, timestamp
+		local payload = util:buildEmbedPayload(true, emoji1.." "..client.user.name.." - Available Modules! "..emoji2, table.concat({
+			"Type `"..BOT_PREFIX.."help [module]` for more info!",
+			"-# I have a Github where my code is publicly shown [here](https://github.com/Umbriee/CAEF-Nexus/tree/DoW-master) if you are curious about anything, or wish to give me feedback!",
+			"-# Will delete message to keep channel clean "..util:timeTill(120)
+		},"\n"), Color(114, 137, 218),{},nil,nil,nil,author)
+		for key, module in pairs(moduleRegistry) do
+			local commandCount = 0
+			for _ in pairs(module.commands) do commandCount = commandCount + 1 end
+
+			if commandCount > 0 and not module.module.hidehelp then
+				table.insert(payload.embed.fields, util:buildEmbedField(("`%shelp` `%s`"):format(BOT_PREFIX, key), ("%s, %s%s"):format(module.module.name, module.module.desc, module.module.version and ("\n-# - Version "..module.module.version) or ""), false))
+			end
+		end
+		message.channel:senddel(payload,120)
+	else
+			--== Module-specific help ==--
+		local module = args[2]:lower()
+		if not moduleRegistry[module] then
+			message:replydel(("Module `%s` not found. Type `%shelp` for more info! Apologies!"):format(module, BOT_PREFIX))
+			util:addToDelete(message)
+			return
+		end
+		local moduleData = moduleRegistry[module]
+		if moduleData.module.hidehelp then return end
+		local payload = util:buildEmbedPayload(true,emoji1.." "..moduleData.module.name.." - Available Commands! "..emoji2, table.concat({
+			'`[field]` is required, `<field>` is optional. These are _linear_, so to build up you need the _previous values_ in your input.',
+			'You can also include spaces in your command by sorrounding it in quotation marks "like so"',
+			"-# Will delete message to clean channel "..util:timeTill(120)
+		}, "\n"), Color(114, 137, 218),{},nil,nil,nil,author)
+		for key, data in pairs(moduleData.commands) do
+			if data.helper then
+				table.insert(payload.embed.fields, util:buildEmbedField("`"..BOT_PREFIX..(data.name or tostring(key)).."`",table.concat({
+					"- Usage: `"..BOT_PREFIX..data.helper.."`",
+					data.fields and ("-# - Expected Fields: "..table.concat(data.fields, ", ")) or "",
+					data.perms and ("-# - Needed Permissions: "..table.concat(data.perms, ", ")) or ""
+				}, "\n"),false))
+			end
+		end
+		message.channel:senddel(payload,120)
+	end
+	util:addToDelete(message)
+end
+local function scrubLogValue(value)
+	value = tostring(value or "")
+	return (value:gsub("%%", "%%%%"))
+end
 client:on('messageCreate', function(message)
+	runModuleEvent("preMessageCreate", message)
 		--== Early returns for non-command messages ==--
 	if message.author.bot then return end
 	if message.content:sub(1, 1) ~= BOT_PREFIX then return end
@@ -184,7 +231,8 @@ client:on('messageCreate', function(message)
 	end
 		--== Command processing ==--
 	local ok, err = safeCall(function()
-		logger:log(4, ("Potential Command: [%s] %s: %s"):format(message.guild and message.guild.name or "DM",message.author.name,message.content))
+		local scrubformat
+		logger:log(4, ("Potential Command: [%s] %s: %s"):format(scrubLogValue(message.guild and message.guild.name or "DM"),scrubLogValue(message.author.name),scrubLogValue(message.content)))
 			--== Initialize guild storage if needed ==--
 		BOT_STORAGE[message.guild.id] = BOT_STORAGE[message.guild.id] or {}
 		local args = parseArgsFromContent(message.content)
@@ -212,154 +260,30 @@ client:on('messageCreate', function(message)
 		if not canExecute then
 			message:replydel("Err, either you or I don't have enough permissions for that.")
 		else
+			util:SetCurrentModule(entry.module)
 			entry.func(message, args)
+			util:ResetCurrentModule()
 		end
 	end)
-	errorHandle(
-	{CH = message.channel.id, GD = (message.guild and message.guild.id or nil)},
-	{{name = "Latest Command", value = ("`%s`"):format(message.content)}},
-	ok, err)
+	errorHandle({CH = message.channel.id,GD = (message.guild and message.guild.id or nil)},{util:buildEmbedField("Latest Command", ("`%s`"):format(message.content)),util:buildEmbedField("Latest User", ("`"..util:getName(message.author).."`"))},ok, err)
 	runModuleEvent("messageCreate", message)
 end)
-function handleHelpCommand(message, args)
-	if not args[2] then
-			--== Main help menu ==--
-		local payload = {
-			embed = {
-				title = "<:logoColonial64:1501481247128555631> "..client.user.name.." - Available Modules! <:logoWarden64:1501481249745928272>",
-				description = table.concat({
-					"Type `"..BOT_PREFIX.."help [module]` for more info!",
-					"-# You are free to suggest ideas to @umbreeee, they always need more.~",
-					"-# I have a Github where my code is publicly shown [here](https://github.com/Umbriee/CAEF-Nexus) if you are curious about anything.",
-					"-# Will delete message to keep channel clean "..util:timeTill(120)
-				}, "\n"),
-				fields = {},
-				color = discordia.Color.fromRGB(114, 137, 218).value,
-				timestamp = discordia.Date():toISO('T', 'Z')
-			}
-		}
-		for key, module in pairs(moduleRegistry) do
-			local commandCount = 0
-			for _ in pairs(module.commands) do commandCount = commandCount + 1 end
-
-			if commandCount > 0 and not module.module.hidehelp then
-				table.insert(payload.embed.fields, {
-					name = ("`%shelp` `%s`"):format(BOT_PREFIX, key),
-					value = ("%s, %s%s"):format(
-						module.module.name,
-						module.module.desc,
-						module.module.version and ("\n-# - Version "..module.module.version) or ""
-					),
-					inline = false
-				})
-			end
-		end
-		message.channel:senddel(payload,120)
-	else
-			--== Module-specific help ==--
-		local module = args[2]:lower()
-		if not moduleRegistry[module] then
-			message:replydel(("Module `%s` not found. Type `%shelp` for more info! Apologies!"):format(module, BOT_PREFIX))
-			util:addToDelete(message)
-			return
-		end
-		local moduleData = moduleRegistry[module]
-		if moduleData.module.hidehelp then return end
-		local payload = {
-			embed = {
-				title = "<:logoColonial64:1501481247128555631> "..moduleData.module.name.." - Available Commands! <:logoWarden64:1501481249745928272>",
-				description = table.concat({
-					'`[field]` is required, `<field>` is optional. These are _linear_, so to build up you need the _previous values_ in your input.',
-					'You can also include spaces in your command by sorrounding it in quotation marks "like so"',
-					"-# Will delete message to clean channel "..util:timeTill(120)
-				}, "\n"),
-				fields = {},
-				color = discordia.Color.fromRGB(114, 137, 218).value,
-				timestamp = discordia.Date():toISO('T', 'Z')
-			}
-		}
-		for key, data in pairs(moduleData.commands) do
-			if data.helper then
-				table.insert(payload.embed.fields, {
-					name = "`"..BOT_PREFIX..(data.name or tostring(key)).."`",
-					value = table.concat({
-						"- Usage: `"..BOT_PREFIX..data.helper.."`",
-						data.fields and ("-# - Expected Fields: "..table.concat(data.fields, ", ")) or "",
-						data.perms and ("-# - Needed Permissions: "..table.concat(data.perms, ", ")) or ""
-					}, "\n"),
-					inline = false
-				})
-			end
-		end
-		message.channel:senddel(payload,120)
-	end
-	util:addToDelete(message)
-end
-clock:on('sec', function(now)
-	if util.todelete and next(util.todelete) then
-		for key, data in pairs(util.todelete) do
-			local msg_obj, time = data[1], data[2]
-			if time < os.time() then 
-				logger:log(4, 'Deleting garbage message..')
-				local savedmsg = msg_obj
-				local guild = savedmsg.guild
-				util:addToQueue(savedmsg.guild.id, nil, function() 
-					local channel = guild and guild:getChannel(savedmsg.channel.id)
-					if channel then
-						local msg = channel and channel:getcachedmessage(savedmsg.id)
-						if msg then
-							logger:log(4, 'Deleted garbage message')
-							msg:delete()
-						end
-					end
-				end)
-				util.todelete[key] = nil
-			end
-		end
-	end
-	if util.queue and next(util.queue) then
-		for guildId, guildQueue in pairs(util.queue) do
-			if not util.queuecool[guildId] then
-				util.queuecool[guildId] = os.time()-1
-			end
-			local queuedata = guildQueue[1]
-			if queuedata then
-				local time = queuedata[2]
-				local func = queuedata[1]
-				--[[for ind = #guildQueue, 1, -1 do
-					logger:log(4,"   ["..ind.."] -"..time..", "..tostring(time - os.time())..", "..tostring(util.queuecool[guildId] - os.time()))
-				end--]]
-				if time <= os.time() and (not util.queuecool[guildId] or util.queuecool[guildId] <= os.time()) then
-					local ok, err = pcall(func)
-					table.remove(guildQueue, 1)
-					util.queuecool[guildId] = os.time() + BOT_WEBCOOL
-					errorHandle(nil,{{name = "Guild Queue Error", value = "Error in guild: '"..guildId.."'"}},ok, err)
-				end
-			end
-		end
-	end
-	runModuleEvent("sec",now)
-end)
-client:on('memberJoin', function(...)	runModuleEvent("memberJoin",	...) end)
-client:on('memberLeave', function(...)	runModuleEvent("memberLeave",	...) end)
-client:on('ready', function(...)
-	logger:log(3, 'Bot started as "%s" in %s servers', (client.user.username..'" / "'..client.user.name), #client.guilds)
-	runModuleEvent("ready",...)
-	for event, eventDatum in pairs(eventRegistry) do
-		if not handledEvents[event] then
-			for key, datum in pairs(eventDatum) do
-				if key == "module" then
-					-- continue
-				elseif type(datum) == "table" then
-					logger:log(2,"Unhandled event from module '"..datum.module.."' on '"..event..".' Adding to eventRegistry in full")
-					local func = function(...) runModuleEvent(event, ...) end
-					client:on(event, func)
-					handledEvents[event] = true
-				end
-			end
-		end
-	end
-end)
+	--==[ Clock Start ]==--
+clock:on('sec', function(now) if util.sec then util:sec(now) end runModuleEvent("sec",now) end)
+clock:on('min', function(now) if util.min then util:min(now) end runModuleEvent("min",now) end)
 clock:start(false)
+	--==[ Runtime Start ]==--
+client:enableIntents(discordia.enums.gatewayIntent.messageContent)
+client:once('ready', function(...)
+	logger:log(3, 'Bot started as "%s" in %s servers', (client.user.username..'" / "'..client.user.name), #client.guilds)
+	_G.BOT_READY = true
+	util:loadData()
+	runModuleEvent("ready",...)
+	-- local testguild = client:getGuild("551552753961402388")
+	-- if testguild then
+	-- 	local member = testguild:getMember("397521331803127808")
+	-- 	client:emit('memberJoin', member)
+	-- end
+end)
 local BOT_TOKEN = require("privateStorage.bottoken")
 client:run("Bot "..BOT_TOKEN)

@@ -84,13 +84,13 @@ local ERR_FUNNY_SUBTITLE = {
 local ERR_FUNNY_MSG = {
 	"The nest's fallen into the code again.",
 	"I dropped a bolt in the stacktrace.",
-	"A bird caught a bug, to make a long story short it smells like singed feathers in here.",
+	"A bird caught a bug -- to uh, make a long story short it smells like singed feathers in here.",
 	"A bird tried to refactor with pecks, the Stacktrace is very offended.",
-	"Alert: a bird tried to eat a semicolon. Results catastrophic.",
+	"Alert: a bird tried to eat a semicolon. Results were catastrophic.",
 	"Bird supervisor demands snacks before debugging. Also: stacktrace here.",
 	"Feathers everywhere. The error's nesting in the logs.",
-	"Your tiny talons were typing too fast. Please remove unauthorized chirps.",
-	"We sent a bird — it returned with this stacktrace and crumbs.",
+	"Tiny talons were typing too fast. Please remove unauthorized chirps.",
+	"We sent a bird -- it returned with this stacktrace and crumbs.",
 	"The flock fixed one bug and hid three more. They're very proud.",
 	"A bird tried to cache shiny objects. Cache, uh, exploded.",
 	"If we flap harder, maybe this null pointer goes away.",
@@ -101,8 +101,8 @@ local ERR_FUNNY_MSG = {
 	"An avali tried to 'fix' production by rearranging logs into a nest.",
 	"Our local dev replaced semicolons with sunflower seeds.",
 	"The birds are debugging by nose--mostly crumbs are found, little progress.",
-	"The code birds status: courageous. Code status: Uh, crumbly.",
-	"The apprentice bird proudly introduced a race condition. It won.",
+	"The coder bird status: [courageous], the Code itself status: Uh.. Crumbly.",
+	"The apprentice 'vali proudly introduced a race condition. It won.",
 	"Error report: one bird nested too deeply. Stack overflowed with twigs.",
 	"We blessed the stacktrace with feathers. It did not improve.",
 	"The birds installed a patch. It's uh -- literally a patch of leaves now."
@@ -134,26 +134,48 @@ local function scrub(err)
 	end
 	return s
 end
+local function notifyUmbree(err, channelGuild, additionalData) --==| Because I am bored, why not make it @ me if I'm in there already.
+	local umbreeUser = client:getUser("397521331803127808")
+	if not umbreeUser then return end
+	
+	if channelGuild.GD ~= ERR_DEFAULTCH.GD then --==| If not in my debug server already :>
+		if ch then
+			local umbeeFound = false
+			for key, data in pairs(ch.guild.members) do
+				local userId = data.id
+				if userId == umbreeUser.id then
+					umbeeFound = true
+					break
+				end
+			end
+			if umbeeFound then
+				local txt = ERR_FUNNY_MSG[math.random(#ERR_FUNNY_MSG)]
+				ch:send {content = txt.."\n-# Error happened. Check your logs, funny coder man! >:(", mention = umbreeUser}
+			end
+		end
+	end
+end
 function errorHandler.errorHandle(channelGuild, additionalData, status, err, ...)
 	local sent
 	if status then return ... end
 	if not channelGuild then channelGuild = ERR_DEFAULTCH elseif type(channelGuild) == 'table' then
 	if (not channelGuild.CH) and (not channelGuild.GD) then channelGuild = ERR_DEFAULTCH end end
 
-	logger:log(1,err)
+	Log(1,err)
 	local scrubbedErr = scrub(err)
 	local randomFunnySubtitle = ERR_FUNNY_SUBTITLE[math.random(#ERR_FUNNY_SUBTITLE)] or "ERR_FUNNY_SUBTITLE ERR"
 	local randomFunnyTitle = ERR_FUNNY_TITLE[math.random(#ERR_FUNNY_TITLE)] or "ERR_FUNNY_TITLE ERR"
 	local payload = {
 		embed = {
-			title = ("[ERR] "..randomFunnyTitle),
-			description = randomFunnySubtitle.."\n-# - Auto-Delete in "..util:timeTill(60),
+			title = ("[⚠|ERR]>> "..randomFunnyTitle),
+			description = randomFunnySubtitle.."\n-# - Auto-Delete: "..util:timeTill(60),
 			fields = {
 				{name = "Stacktrace", value = ("```yml\nError:\n"..(scrubbedErr or "NUL").."\n```"), inline = false},
 			},
 			color = discordia.Color.fromRGB(255, 0, 0).value,
 			timestamp = discordia.Date():toISO('T', 'Z')
-		}
+		},
+		silent = true
 	}
 	for key, data in pairs(additionalData) do
 		if data.name and data.value then
@@ -184,36 +206,29 @@ function errorHandler.errorHandle(channelGuild, additionalData, status, err, ...
 		if guild2 then
 			ch = guild2:getChannel(ERR_DEFAULTCH.CH)
 			if ch then
-				sent = ch:senddel(payload,10)
+				sent = ch:senddel(payload,60)
 				success = true
 			end
 		end
 	end
-	local umbreeUser = client:getUser("397521331803127808") -- Juuust to notify me :)
-
-	if umbreeUser then
-		if channelGuild.GD ~= ERR_DEFAULTCH.GD then
-			if ch then
-				local umbeeFound = false
-				for key, data in pairs(ch.guild.members) do
-					local userId = data.id
-					if userId == umbreeUser.id then
-						umbeeFound = true
-						break
-					end
-				end
-				if umbeeFound then
-					local txt = ERR_FUNNY_MSG[math.random(#ERR_FUNNY_MSG)]
-					ch:send {
-						content = txt,
-						mention = umbreeUser,
-					}
+	if util.logInChannel then
+		if channelGuild.GD and channelGuild.CH then
+			local cocatenate
+			for key, data in pairs(additionalData) do
+				if cocatenate == nil then cocatenate = "" end
+				if data.name and data.value then
+					cocatenate = cocatenate.."\n> -# "..tostring(data.name)..": "..tostring(data.value)
+				else
+					cocatenate = cocatenate.."\n> -# "..tostring(key)..": "..tostring(data)
 				end
 			end
+			util:logInChannel(channelGuild.GD, "[⚠|Error]>> \\\\ <#"..channelGuild.CH..">"..(cocatenate and ("\n-# Additional Data: "..cocatenate.."")))
 		end
 	end
+
+	notifyUmbree(scrubbedErr, channelGuild, additionalData)
 	if not success then
-		logger:log(2,"Could not find an error channel!")
+		Log(2,"Could not find an error channel!")
 	end
 	return sent or false
 end

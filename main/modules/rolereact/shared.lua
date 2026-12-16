@@ -11,9 +11,8 @@ m.commands["sendrole"] = {
 	fields = {"emoji","string","string","..."},
 	perms = {"manageRoles"},
 	func = function(message, args)
-		BOT_STORAGE[message.guild.id] = BOT_STORAGE[message.guild.id] or {}
-		local guildStore = BOT_STORAGE[message.guild.id]
-		guildStore.savedRoleSelect = guildStore.savedRoleSelect or {}
+		local guildId = message.guild.id
+		local savedRoleSelect = util:getData(guildId, "savedRoleSelect") or {}
 		local groups = {}
 			do
 			local i = 2
@@ -46,17 +45,17 @@ m.commands["sendrole"] = {
 						timestamp = discordia.Date():toISO('T','Z')
 					}
 				}, function(sent)
-					guildStore.savedRoleSelect[sent.channel.id] = guildStore.savedRoleSelect[sent.channel.id] or {}
-					guildStore.savedRoleSelect[sent.channel.id][sent.id] = {
+					savedRoleSelect[sent.channel.id] = savedRoleSelect[sent.channel.id] or {}
+					savedRoleSelect[sent.channel.id][sent.id] = {
 						guildId = sent.guild.id,
 						channelId = sent.channel.id,
 						messageId = sent.id,
 						emojiMap = emojiMap
 					}
-					saveData()
+					util:setData(guildId, "savedRoleSelect", savedRoleSelect)
 					for emojiStr,_ in pairs(emojiMap) do
 						local ok,err = safeCall(function() util:addToQueue(guild, nil,function() sent:addReaction(emojiStr) end) end)
-						if not ok then logger:log(2,"addReaction failed:", emojiStr, err) end
+						if not ok then Log(2,"addReaction failed:", emojiStr, err) end
 					end
 				end)
 			end
@@ -69,9 +68,8 @@ m.commands["rmvrole"] = {
 	helper = "rmvrole -- removes **all** reaction roles(sendrole) in the channel sent.",
 	perms = {"manageRoles"},
 	func = function(message, args)
-		BOT_STORAGE[message.guild.id] = BOT_STORAGE[message.guild.id] or {}
-		local guildStore = BOT_STORAGE[message.guild.id]
-		local chTable = (guildStore.savedRoleSelect or {})[message.channel.id] or {}
+		local savedRoleSelect = util:getData(message.guild.id, "savedRoleSelect") or {}
+		local chTable = savedRoleSelect[message.channel.id] or {}
 		for msgId,saved in pairs(chTable) do
 			if saved and saved.messageId then
 				local ok,err = safeCall(function()
@@ -81,19 +79,18 @@ m.commands["rmvrole"] = {
 						if msg and msg.author == client.user then util:addToDelete(msg) end
 					end
 				end)
-				if not ok then logger:log(2,"rmvrole error:", tostring(err)) end
+				if not ok then Log(2,"rmvrole error:", tostring(err)) end
 				chTable[msgId] = nil
 			end
 		end
-		saveData()
+		util:setData(message.guild.id, "savedRoleSelect", savedRoleSelect)
 		util:addToDelete(message)
 	end
 }
 m.event = {}
 m.event['reactionAddAny'] = function(channel, messageId, hash, userId)
 	if userId == client.user.id then return end
-	local guildStore = BOT_STORAGE[channel.guild.id] or {}
-	local chMap = guildStore.savedRoleSelect or {}
+	local chMap = util:getData(channel.guild.id, "savedRoleSelect") or {}
 	local chTable = chMap[channel.id] or {}
 	local saved = chTable[messageId]
 	if not saved or not saved.messageId then return end
@@ -101,7 +98,7 @@ m.event['reactionAddAny'] = function(channel, messageId, hash, userId)
 
 	local roleId = saved.emojiMap[hash] or saved.emojiMap[tostring(hash)]
 	if not roleId then
-		logger:log(2,"Unknown emoji hash on add:", hash); return
+		Log(2,"Unknown emoji hash on add:", hash); return
 	end
 	local member = channel.guild:getMember(userId)
 	if not member then return end
@@ -109,16 +106,15 @@ m.event['reactionAddAny'] = function(channel, messageId, hash, userId)
 		util:addToQueue(channel.guild, nil, function()
 			local role
 			for _,rr in pairs(channel.guild.roles) do if rr.id == roleId then role = rr; break end end
-			logger:log(3,"[ReactionAdd: "..channel.guild.name.."] - Adding '"..role.name.."' to "..member.name)
+			Log(3,"[ReactionAdd: "..channel.guild.name.."] - Adding '"..role.name.."' to "..member.name)
 			member:addRole(roleId)
 		end)
 	end)
-	if not ok then logger:log(2,"Role add error:", tostring(err)) end
+	if not ok then Log(2,"Role add error:", tostring(err)) end
 end
 m.event['reactionRemoveAny'] = function(channel, messageId, hash, userId)
 	if userId == client.user.id then return end
-	local guildStore = BOT_STORAGE[channel.guild.id] or {}
-	local chMap = guildStore.savedRoleSelect or {}
+	local chMap = util:getData(channel.guild.id, "savedRoleSelect") or {}
 	local chTable = chMap[channel.id] or {}
 	local saved = chTable[messageId]
 	if not saved or not saved.messageId then return end
@@ -126,7 +122,7 @@ m.event['reactionRemoveAny'] = function(channel, messageId, hash, userId)
 
 	local roleId = saved.emojiMap[hash] or saved.emojiMap[tostring(hash)]
 	if not roleId then
-		logger:log(2,"Unknown emoji hash on remove:", hash); return
+		Log(2,"Unknown emoji hash on remove:", hash); return
 	end
 	local member = channel.guild:getMember(userId)
 	if not member then return end
@@ -134,10 +130,10 @@ m.event['reactionRemoveAny'] = function(channel, messageId, hash, userId)
 		util:addToQueue(channel.guild, nil, function()
 			local role
 			for _,rr in pairs(channel.guild.roles) do if rr.id == roleId then role = rr; break end end
-			logger:log(3,"[ReactionAdd: "..channel.guild.name.."] - Removing '"..role.name.."' to "..member.name)
+			Log(3,"[ReactionAdd: "..channel.guild.name.."] - Removing '"..role.name.."' to "..member.name)
 			member:removeRole(roleId)
 		end)
 	end)
-	if not ok then logger:log(2,"Role remove error:", tostring(err)) end
+	if not ok then Log(2,"Role remove error:", tostring(err)) end
 end
 return m
