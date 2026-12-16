@@ -87,7 +87,6 @@ m.commands["goal"] = {
 		else 
 			if name == 'show' then
 				local goals = util:getData(message.guild.id, "goals") or {}
-				printTable(goals)
 				if not next(goals) then
 					message:replydel("no goals exists on server? Do `!goalcreate` for more info")
 				else
