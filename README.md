@@ -40,10 +40,14 @@ Built on the **Discordia API**, CAEF-Nexus offers:
 ## 📂 Project Structure
 ```
 CAEF-Nexus/main/
+├── bootstrap.lua     # Initializes shared config, Discordia, and utility globals
 ├── modules/          # Modular components
 │   ├── module/       # module name, unique and lowerish case
 │   └─── shared.lua   # loads this file for info. Can include others per example 'upkeep' module.
-├── libs/             # Core libraries
+├── libs/             # Core libraries and runtime components
+│   ├── command_handler.lua # Message parsing, help, and command dispatch -- apart of boostrap
+│   ├── module_loader.lua   # Module discovery, registration, and event dispatch -- apart of boostrap
+│   └── util.lua            # Shared helper facade used by modules and otherwise
 └── war.lua           # Entry point
 ```
 

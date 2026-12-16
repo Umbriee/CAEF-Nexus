@@ -1,4 +1,4 @@
---==| Global Short Helpers |==--
+-- Defines small global helpers used by the bot and its modules.
 --[=[
 @m Color
 @t util

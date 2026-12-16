@@ -1,4 +1,5 @@
---==| Util Functions |==--
+-- Shared utility facade: queueing, Discord helpers, persistence, formatting,
+-- and embed helpers are composed here for modules to use through `util`.
 local util = {}
 
 --[=[

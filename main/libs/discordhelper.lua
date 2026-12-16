@@ -1,3 +1,4 @@
+-- Discord cache lookups, emoji helpers, and embed helpers mixed into `util`.
 local util = {}
 
 --[=[

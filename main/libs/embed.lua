@@ -3,14 +3,18 @@ local util = {}
 --[=[
 @m buildEmbedPayload
 @t util
+@p silent boolean|nil Whether the message should suppress notifications
 @p title string|nil Embed title
 @p description string|nil Embed description
 @p color number|nil Embed color
 @p fields table|nil Embed fields
 @p footer table|nil Embed footer
-@p timestamp string|nil ISO-8601 timestamp
+@p thumbnail string|nil Thumbnail image URL
+@p image string|nil Main image URL
+@p author table|nil Embed author
+@p timestamp string|boolean|nil ISO-8601 timestamp, or true for the current time
 @r table Discord embed payload
-@d Builds a Discord embed payload.
+@d Builds a Discord message payload containing an embed.
 ]=]
 function util:buildEmbedPayload(silent, title, description, color, fields, footer, thumbnail, image, author, timestamp)
 	if timestamp == true then
@@ -73,10 +77,11 @@ end
 --[=[
 @m buildEmbedAuthor
 @t util
-@p text string|nil Footer text
-@p icon_url string|nil Footer icon URL
-@r table Discord embed footer
-@d Builds a Discord embed footer.
+@p name string|nil Author name
+@p url string|nil Author URL
+@p iconurl string|nil Author icon URL
+@r table Discord embed author
+@d Builds a Discord embed author.
 ]=]
 function util:buildEmbedAuthor(name,url,iconurl)
 	local author = {
