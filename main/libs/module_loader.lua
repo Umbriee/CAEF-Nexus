@@ -40,9 +40,7 @@ local function runModuleEvent(eventStr, ...)
 	for _, event in pairs(eventRegistry[eventStr]) do
 		local func = event.func
 		if func and isfunction(func) then
-			util:SetCurrentModule(event.module)
-			func(...)
-			util:ResetCurrentModule()
+			util:CallAsModule(event.module, func, ...)
 		end
 	end
 end

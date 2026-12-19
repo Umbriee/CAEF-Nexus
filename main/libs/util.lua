@@ -49,7 +49,7 @@ function util:addToQueue(guild, timeToQueue, callback, bForceToStart)
 	if not guild then guild = "NOGUILD" end
 	if type(guild) ~= "string" then guild = tostring(guild.id) end
 	if not util.queue[guild] then util.queue[guild] = {} end
-	local data = {[1] = callback, [2] = (timeToQueue or 0) + os.time(), [3] = self:GetCurrentModule()}
+	local data = {[1] = callback, [2] = (timeToQueue or 0) + os.time(), [3] = self:GetCurrentModule(), [3] = util:GetCurrentModule()}
 	if bForceToStart then
 		table.insert(util.queue[guild],1,data)
 	else

@@ -14,9 +14,23 @@ local util = {}
 	function _G.saveData()local f=io.open(_G.BOT_SAVEDATA,'w') if f then f:write(json.encode(_G.BOT_STORAGE)); f:close() end end	
 --]]
 --==| Internal functions, please don't use these unless you know what you're doing! |==--
-_G.BOT_CURRENT_MODULE = "core"
+_G.BOT_GLOBAL_MODULE	= "core"
+_G.BOT_CURRENT_MODULE	= BOT_GLOBAL_MODULE
 function util:SetCurrentModule(name)	_G.BOT_CURRENT_MODULE = string.lower(name) end
-function util:ResetCurrentModule()		_G.BOT_CURRENT_MODULE = "core" end
+function util:ResetCurrentModule()		_G.BOT_CURRENT_MODULE = BOT_GLOBAL_MODULE end
+function util:CallAsModule(name, func, ...) --==| Currently used as a patch for functions calling their own queue system i.e. fs calling readdir and having its own callback thats outside the module loop.
+	local previousModule = self:GetCurrentModule()
+	self:SetCurrentModule(name)
+	local results = { pcall(func, ...) }
+	self:SetCurrentModule(previousModule)
+
+	if not results[1] then
+		error(results[2], 0)
+	end
+	table.remove(results, 1)
+	return unpack(results)
+end
+function printmodule() print("[M."..string.upper(util:GetCurrentModule()).."]") end
 --==|
 
 --[=[

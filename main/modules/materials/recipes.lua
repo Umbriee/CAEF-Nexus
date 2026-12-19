@@ -4,6 +4,7 @@ current_file = current_file:gsub("\\", "/"):gsub("/recipes%.lua$", "")
 local path = current_file.."/recipes/facilities"
 local recipeTable = {}
 local facilities, recipeCount = 0,0
+local moduleName = util:GetCurrentModule()
 
 local function localizedText(value)
 	if type(value) == "table" then
@@ -79,30 +80,32 @@ local function openjsons(root, oncomplete)
 	local function finish()
 		if pending == 0 and not completed then
 			completed = true
-			oncomplete(jsons)
+			util:CallAsModule(moduleName, oncomplete, jsons)
 		end
 	end
 	local function visit(directory)
 		pending = pending + 1
 		fs.readdir(directory, function(err, entries)
-			if err then
-				Log(1, err)
+			util:CallAsModule(moduleName, function() --==| readdir breaks the module loop as it gets called sometime later in its own fs loop. Need this to function properly..
+				if err then
+					Log(1, err)
+					pending = pending - 1
+					finish()
+					return
+				end
+				for _, entry in ipairs(entries) do
+					local fullpath = directory.."/"..entry
+					local jsondatum, openerr = util:OpenJSON(fullpath)
+
+					if jsondatum then
+						jsons[fullpath] = jsondatum
+					elseif openerr == 3 then
+						visit(fullpath)
+					end
+				end
 				pending = pending - 1
 				finish()
-				return
-			end
-			for _, entry in ipairs(entries) do
-				local fullpath = directory.."/"..entry
-				local jsondatum, openerr = util:OpenJSON(fullpath)
-
-				if jsondatum then
-					jsons[fullpath] = jsondatum
-				elseif openerr == 3 then
-					visit(fullpath)
-				end
-			end
-			pending = pending - 1
-			finish()
+			end)
 		end)
 	end
 	visit(root)
@@ -157,6 +160,6 @@ Recipe Table output example:
 	[...] = {...}
 }
 --]]
-local a = os.clock() startrecipeparser(function() local b = os.clock() Log(4, "Recipe parsing took "..(b-a).." seconds.") end)
+local a = os.clock(); startrecipeparser(function() local b = os.clock(); Log(4, "Recipe parsing took "..(b-a).." seconds.") end)
 
 return recipeTable

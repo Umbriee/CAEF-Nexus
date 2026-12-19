@@ -38,7 +38,12 @@ function ismember(var) return getmetatable(var).__name == 'Member' end
 function isuser(var) return getmetatable(var).__name == 'User' end
 --todo: add more is... functions for other Discordia object types
 
-function Log(index, ...) local message = ...; logger:log(index,"[M."..string.upper(util:GetCurrentModule()).."]>> "..tostring(message),select(2,...)) end
+-- local function getiscore() return util:GetCurrentModule() == _G.BOT_GLOBAL_MODULE end
+function Log(index, ...) local message = ...; logger:log(index,"[M."..string.upper(util:GetCurrentModule()).."]>> "..tostring(message),select(2,...))
+	-- if getiscore() then
+	-- 	print(debug.traceback("Current stack"))
+	-- end
+end
 
 --[=[
 @m printTable
