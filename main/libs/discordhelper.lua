@@ -90,6 +90,14 @@ util.developerportalemojis = {
 	{
 		name = "LoreFlask",
 		id = "1582638094384111627"
+	},
+	{
+		name = "btGear",
+		id = "1582638079695654993"
+	},
+	{
+		name = "IconFilterUtility",
+		id = "1582638084355526709"
 	}
 }
 function util:findEmoji(sName)

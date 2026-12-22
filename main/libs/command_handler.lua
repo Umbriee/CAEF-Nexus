@@ -106,7 +106,7 @@ local function register(client, moduleLoader)
 		end
 
 		local ok, err = safeCall(function()
-			logger:log(4, ("Potential Command: [%s] %s: %s"):format(scrubLogValue(message.guild and message.guild.name or "DM"), scrubLogValue(message.author.name), scrubLogValue(message.content)))
+			logger:log(4, ("Potential Command: [%s] %s: %s"):format(scrubLogValue(message.guild and message.guild.name or "DM"), scrubLogValue(util:getName(message.member)), scrubLogValue(message.content)))
 			BOT_STORAGE[message.guild.id] = BOT_STORAGE[message.guild.id] or {}
 			local args = parseArgsFromContent(message.content)
 			local cmd = (args[1] or ""):lower()
@@ -142,7 +142,7 @@ local function register(client, moduleLoader)
 
 		errorHandle({ CH = message.channel.id, GD = (message.guild and message.guild.id or nil) }, {
 			util:buildEmbedField("Latest Command", ("`%s`"):format(message.content)),
-			util:buildEmbedField("Latest User", ("`" .. util:getName(message.author) .. "`"))
+			util:buildEmbedField("Latest User", ("`" .. util:getName(message.member) .. "`"))
 		}, ok, err)
 		moduleLoader.runEvent("messageCreate", message)
 	end)
