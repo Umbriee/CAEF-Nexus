@@ -27,28 +27,31 @@ m.commands["addlogchannel"] = {
 	end
 }
 m.util = {}
+local modulestr = util:GetCurrentModule()
 function m.util:logInChannel(guildId, payload, bLogInSystemChannel)
-	if not guildId or not payload then return end
-	local logChannel = util:getData(guildId, "logChannel")
-	if bLogInSystemChannel then
-		local objGuild = client:getGuild(guildId)
-		if objGuild and objGuild.systemChannel and objGuild.systemChannelId then
-			logChannel = objGuild.systemChannelId
-		end
-	end
-	if logChannel then
-		local ch = client:getChannel(logChannel)
-		if ch then
-			if istype(payload, "table") then
-				if payload.silent == nil then
-					payload.silent = true
-				end
-			elseif istype(payload, "string") then
-				payload = {content = payload, silent = true}
+	util:CallAsModule(modulestr, function()
+		if not guildId or not payload then return end
+		local logChannel = util:getData(guildId, "logChannel")
+		if bLogInSystemChannel then
+			local objGuild = client:getGuild(guildId)
+			if objGuild and objGuild.systemChannel and objGuild.systemChannelId then
+				logChannel = objGuild.systemChannelId
 			end
-			ch:sendq(payload,nil,nil,true)
 		end
-	end
+		if logChannel then
+			local ch = client:getChannel(logChannel)
+			if ch then
+				if istype(payload, "table") then
+					if payload.silent == nil then
+						payload.silent = true
+					end
+				elseif istype(payload, "string") then
+					payload = {content = payload, silent = true}
+				end
+				ch:sendq(payload,nil,nil,true)
+			end
+		end
+	end)
 end
 m.event = {}
 return m
