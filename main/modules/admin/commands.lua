@@ -32,6 +32,24 @@ commands["markticketcategory"] = {
 		end
 	end
 }
+commands["addadminchannel"] = {
+	cmd = "addadminchannel",
+	helper = "addadminchannel <delete> -- marks the current channel an adminlog channel to which send administrative logging of new users, ..., insert more detail here!",
+	perms = {"manageChannels"},
+	func = function(message, args)
+		local guildId, channelId = message.guild.id, message.channel.id
+		if args[2] ~= nil and string.lower(args[2]) == "delete" then
+			util:setData(guildId, "adminChannel", nil)
+			message:replydel(util:buildEmbedPayload(true, "Admin-Log Channel Remove", "This channel has been successfully removed as an admin-log channel for this server.\n-# - Self deleting "..util:timeTill(7), Color(0, 100, 255)),7)
+		elseif args[2] == nil then	
+			util:setData(guildId, "adminChannel", {guildId = guildId, channelId = channelId})
+			message:replydel(util:buildEmbedPayload(true, "Admin-Log Channel Registered", "This channel has been successfully registered as an admin-log channel for this server.\n-# - Self deleting "..util:timeTill(15), Color(0, 100, 255)),15)
+		else
+			message:replyq("Type 'delete' to remove!")
+		end
+		message:delete()
+	end
+}
 commands["joinrole"] = {
 	cmd = "joinrole",
 	helper = "joinrole [role name] -- Adds a role that upon a user joining the server, they will be given this role. Useful for auto-assigning roles to new members.",
@@ -41,13 +59,13 @@ commands["joinrole"] = {
 	end
 }
 commands["setjoinmessage"] = {
-	cmd = "setjointitle",
-	helper = "setjointitle [title] [message] -- Customizes the join message for when new users join a guild! Formatted title and message, an example would be that of !setjointitle \"title here\" \"message here\" ! In the message, not title, %s will be transformed into a silent @ for the user!",
+	cmd = "setjoinmessage",
+	helper = "setjoinmessage [title] [message] -- Customizes the join message for when new users join a guild! Formatted title and message, an example would be that of !setjoinmessage \"title here\" \"message here\" ! In the message, not title, %s will be transformed into a silent @ for the user!",
 	perms = {"manageGuild"},
 	func = function(message, args)
 		local toSetTitle, toSetMessage = args[2], args[3]
 		if not toSetTitle or not toSetMessage then
-			message:replydel("Usage: `!setjointitle` `\"title here\"` `\"message here\"` !\n-# Use the quotation marks to mark the arguments with spaces! Must be two inputs!\n-# Another small hint, adding %s to the message content will be replaced by a silent user @!")
+			message:replydel("Usage: `!setjoinmessage` `\"title here\"` `\"message here\"` !\n-# Use the quotation marks to mark the arguments with spaces! Must be two inputs!\n-# Another small hint, adding %s to the message content will be replaced by a silent user @!")
 			util:addToDelete(message)
 			return
 		else
@@ -56,8 +74,6 @@ commands["setjoinmessage"] = {
 				util:setData(message.guild.id, "joinTitle", a)
 				util:setData(message.guild.id, "joinMessage", b)
 				message:replydel("Marked both as a join message! Next time a user joins they will be presented with:\n-# "..a.."\nAs a title, and\n\n-# "..b.."\nAs a message content!")
-			else
-				error("Unexpected Error! Message has no guild id attached to it?")
 			end
 			util:addToDelete(message)
 			return
