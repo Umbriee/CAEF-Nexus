@@ -9,7 +9,7 @@ commands["create"] = {
 		local cons = util:parseNumber(args[4])
 		if not sp or not cons then message:delete() message:replydel("Invalid, or too few, fields: !create Name [stockpile(num)] [consumption(num)]") return end
 		local entry = {name = name, stockpile = sp or 0, consumption = cons or nil, isGenerator = false, lastUpdate = os.time() }
-		util.computeDerived(entry, message.guild.id)
+		util.computeDerived(entry, message.guild.id,message.member)
 		entry.nonce = tostring(os.time()) .. tostring(math.random(1000,9999))
 		local entries = util:getData(message.guild.id, "upkeepEntries") or {}
 		entries[entry.nonce] = entry
@@ -33,7 +33,7 @@ commands["creategen"] = {
 		rtime = util:parseTime(args[idx+1])
 		if not (calls and rtime) then message:replydel("Invalid arguments? Example: !creategen GenN 2.0k 30 1:30",10); message:delete(); return end
 		local entry = { name = name, stockpile = sp or 0, recipeCalls = calls, recipeMins = rtime, consumption = nil, isGenerator = true, lastUpdate = os.time() }
-		util.computeDerived(entry, message.guild.id)
+		util.computeDerived(entry, message.guild.id,message.member)
 		entry.nonce = tostring(os.time()) .. tostring(math.random(1000,9999))
 		local entries = util:getData(message.guild.id, "upkeepEntries") or {}
 		entries[entry.nonce] = entry
@@ -82,7 +82,7 @@ commands["update"] = {
 					if n5 then entry.recipeMins = n5 end
 				end
 				entry.lastUpdate = os.time()
-				util.computeDerived(entry, message.guild.id)
+				util.computeDerived(entry, message.guild.id,message.member)
 				util:setData(message.guild.id, "upkeepEntries", entries)
 				util.updateSummaryMessage(message.channel)
 			end
@@ -115,7 +115,7 @@ commands["remove"] = {
 				message:replydel("Entry, "..name..", not found?",10)
 			else
 				local site = entries[foundKey]
-				util:logInChannel(message.guild.id,"Removing site '"..site.name.."'")
+				util:logInChannel(message.guild.id,"`[ⓘ|UpKeep]>>` - Removing site '"..site.name.."'")
 				entries[foundKey] = nil
 				util:setData(message.guild.id, "upkeepEntries", entries)
 				util.updateSummaryMessage(message.channel)
