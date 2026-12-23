@@ -202,7 +202,7 @@ m.event["min"] = function(now)
 								local alert = util.stockpileAlerts[key2]
 								if not alert then
 									util.stockpileAlerts[key2] = true
-									txt = "`[⚠Alert]>>` - Stockpile, "..data2.name.." in "..data2.loc..", digitially expired.\n-# Use `!stockpile "..data2.name.." 2d1h` or whatever the time may be to refresh this.\n-# Or `!rmvstockpile "..data2.name.."` to delete it."
+									txt = "`[⚠|Alert]>>` - Stockpile, "..data2.name.." in "..data2.loc..", digitially expired.\n-# Use `!stockpile "..data2.name.." 2d1h` or whatever the time may be to refresh this.\n-# Or `!rmvstockpile "..data2.name.."` to delete it."
 									Log(4,("["..guildObj.name.."] - "..txt))
 									channelObj:senddel(txt,3600)
 								end
@@ -210,7 +210,7 @@ m.event["min"] = function(now)
 								local alert = util.stockpileAlerts[key2]
 								if not alert then
 									util.stockpileAlerts[key2] = os.time()
-									txt = "`[⚠Alert]>>` - Stockpile, "..data2.name.." in "..data2.loc..", is about to expire. "..util:unixTimestamp(data2.expireTime).."\n-# Use `!stockpile "..data2.name.." 2d1h` or whatever the time may be to refresh this."
+									txt = "`[⚠|Alert]>>` - Stockpile, "..data2.name.." in "..data2.loc..", is about to expire. "..util:unixTimestamp(data2.expireTime).."\n-# Use `!stockpile "..data2.name.." 2d1h` or whatever the time may be to refresh this."
 									Log(4,("["..guildObj.name.."] - "..txt))
 									channelObj:senddel(txt,3600)
 								elseif type(alert) == "number" then
