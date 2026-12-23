@@ -115,7 +115,7 @@ commands["remove"] = {
 				message:replydel("Entry, "..name..", not found?",10)
 			else
 				local site = entries[foundKey]
-				util:logInChannel(message.guild.id,"`[ⓘ|UpKeep]>>` - Removing site '"..site.name.."'")
+				util:logInChannel(message.guild.id,"Removing site '"..site.name.."'")
 				entries[foundKey] = nil
 				util:setData(message.guild.id, "upkeepEntries", entries)
 				util.updateSummaryMessage(message.channel)

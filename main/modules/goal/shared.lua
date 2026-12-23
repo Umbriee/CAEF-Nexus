@@ -125,13 +125,13 @@ m.commands["goal"] = {
 							local num = util:parseNumber(raw:sub(2))
 							if num then
 								goals[entry].value = num
-								util:logInChannel(message.guild.id, "Updating goal '"..entry.."' to "..num)
+								util:logInChannel(message.guild.id, "Updating goal '_"..entry.."_' to _"..num.."_, by _"..util:getName(message.member).."_.")
 							end
 						else
 							local delta = util:parseNumber(raw)
 							if delta then
 								goals[entry].value = (goals[entry].value or 0) + delta
-								util:logInChannel(message.guild.id, "Updating goal '"..entry.."' "..((delta >= 0) and ("+"..delta) or delta))
+								util:logInChannel(message.guild.id, "Updating goal '_"..entry.."_' _"..((delta >= 0) and ("+"..delta) or delta).."_, by _"..util:getName(message.member).."_.")
 							end
 						end
 					end

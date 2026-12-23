@@ -222,7 +222,7 @@ function errorHandler.errorHandle(channelGuild, additionalData, status, err, ...
 					cocatenate = cocatenate.."\n> -# "..tostring(key)..": "..tostring(data)
 				end
 			end
-			util:logInChannel(channelGuild.GD, "[⚠|Error]>> \\\\ <#"..channelGuild.CH..">"..(cocatenate and ("\n-# Additional Data: "..cocatenate.."")))
+			util:logInChannel(channelGuild.GD, "`[⚠|Error]>>` \\\\\\ <#"..channelGuild.CH..">"..(cocatenate and ("\n-# Additional Data: "..cocatenate.."")),nil,true)
 		end
 	end
 

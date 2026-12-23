@@ -25,7 +25,7 @@ function moduleutil.computeDerived(entry, guildId, oUser)
 	--if entry.time_h then entry.time_h = math.floor(entry.time_h*10)/10 end
 	for _,key in ipairs({'msupp12','msupp24','msupp48'}) do if entry[key] then entry[key]=math.floor(entry[key]*10)/10 end end
 	local uname = util:getName(oUser)
-	util:logInChannel(guildId,"`[ⓘ|UpKeep]>>` - Parsing "..(entry.isGenerator and "Gen" or "MSupp").." Site: '_"..entry.name.."_' with _"..util:formatShort(sp).."_ in stockpile, and _"..(entry.isGenerator and (rcalls.."_ calls every _"..util:formatTime(rmins or -1).."_.") or (cons.." MSupps/hr_."))..(oUser and "  - _Called by: "..uname.."_" or ""))
+	util:logInChannel(guildId,"Parsing "..(entry.isGenerator and "Gen" or "MSupp").." Site: '_"..entry.name.."_' with _"..util:formatShort(sp).."_ in stockpile, and _"..(entry.isGenerator and (rcalls.."_ calls every _"..util:formatTime(rmins or -1).."_.") or (cons.." MSupps/hr_."))..(oUser and "  - _Called by: "..uname.."_" or ""))
 end
 
 local function statusMarker(time_h)
