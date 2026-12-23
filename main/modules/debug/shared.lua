@@ -15,6 +15,20 @@ m.commands["error"] = {
 		error("MANUALLY TRIGGERED ERROR '"..(args[2] or "NaN").."'")
 	end
 }
+local ping_button = discordia.Button {
+	id		= "ping",
+	label	= "Ping!",
+	style	= "danger",
+}
+m.commands["ping"] = {
+	cmd = "ping",
+	helper = "ping -- pong!",
+	func = function(message,args)
+		local sent_msg = message:replyComponents("I dare you to ping me!", ping_button)
+		local _, interaction = sent_msg:waitComponent("button")
+		interaction:reply("Pong!")
+	end
+}
 m.commands["addlogchannel"] = {
 	cmd = "addlogchannel",
 	helper = "addlogchannel -- registers the messaged channel to be a sort of 'botlog' that will be sent messages when things are updated or otherwise.",
@@ -27,10 +41,13 @@ m.commands["addlogchannel"] = {
 	end
 }
 m.util = {}
-local modulestr = util:GetCurrentModule()
 function m.util:logInChannel(guildId, payload, bLogInSystemChannel, bDontIndex)
-	local moduleName = string.upper(util:GetCurrentModule())
-	util:CallAsModule(modulestr, function()
+	local currentModule = util:getModule()
+	local moduleName = string.upper(currentModule)
+	-- if currentModule == _G.BOT_GLOBAL_MODULE then
+	-- 	print("logInChannel recieved core log! WTF! WHERE!?",debug.traceback())
+	-- end
+	util:callModule(currentModule, function()
 		if not guildId or not payload then return end
 		local logChannel = util:getData(guildId, "logChannel")
 		if bLogInSystemChannel then

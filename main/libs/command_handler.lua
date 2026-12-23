@@ -134,9 +134,9 @@ local function register(client, moduleLoader)
 			if not canExecute then
 				message:replydel("Err, either you or I don't have enough permissions for that.")
 			else
-				util:SetCurrentModule(entry.module)
+				util:setModule(entry.module)
 				entry.func(message, args)
-				util:ResetCurrentModule()
+				util:resetModule()
 			end
 		end)
 

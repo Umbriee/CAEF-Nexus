@@ -11,6 +11,7 @@ function bootstrap.initialize(dependencies)
 	global.fs			= dependencies.fs
 	global.timer		= dependencies.timer
 	global.discordia	= dependencies.discordia
+	global.Components	= dependencies.discordia_components.Components
 
 	global.BOT_SAVEDATA	= "privateStorage/data.json"
 	global.BOT_MODULES	= "modules"

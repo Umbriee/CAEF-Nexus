@@ -8,7 +8,8 @@ local handledEvents = {
 	["min"] = true,
 	["messageCreate"] = true,
 	["preMessageCreate"] = true,
-	["ready"] = true
+	["ready"] = true,
+	["interactionCreate"] = true
 }
 
 local function loadModule(modulePath)
@@ -40,7 +41,7 @@ local function runModuleEvent(eventStr, ...)
 	for _, event in pairs(eventRegistry[eventStr]) do
 		local func = event.func
 		if func and isfunction(func) then
-			util:CallAsModule(event.module, func, ...)
+			util:callModule(event.module, func, ...)
 		end
 	end
 end
@@ -54,7 +55,7 @@ local function loadModules(modulePath)
 
 		for _, name in ipairs(potentialModules) do
 			local path = modulePath .. "/" .. name
-			util:SetCurrentModule(name)
+			util:setModule(name)
 			local module = loadModule(path)
 			if module then
 				moduleRegistry[name] = module
@@ -104,7 +105,7 @@ local function loadModules(modulePath)
 				end
 			end
 		end
-		util:ResetCurrentModule()
+		util:resetModule()
 	end)
 end
 

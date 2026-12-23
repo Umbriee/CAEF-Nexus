@@ -3,6 +3,7 @@
 "*A modular Discord bot handler for Foxhole, built on the Discordia API*"
 
 [![Discordia](https://img.shields.io/badge/Discordia-v3.0-blue)](https://github.com/SinisterRectus/Discordia)
+[![Discordia](https://img.shields.io/badge/discordiacomponents-v1.1.1-blue)](https://github.com/Bilal2453/discordia-components)
 [![Lua](https://img.shields.io/badge/Lua-5.4-yellow)](https://www.lua.org/)
 [![Foxhole](https://img.shields.io/badge/Foxhole-Active-red)](https://www.foxholegame.com/)
 

@@ -74,14 +74,14 @@ end
 ]=]
 util.queue = {}
 util.queuecool = {}
-function util:addToQueue(guild, timeToQueue, callback, bForceToStart)
+function util:addToQueue(guild, timeToQueue, callback, bForceToStart, sForceModule)
 	if not isfunction(callback) then error("util:addToQueue callback must be a function", 2) end
 	local guildId = getQueueGuildId(guild)
 	if not util.queue[guildId] then util.queue[guildId] = {} end
 	local data = {
 		callback	= callback,
 		due			= (timeToQueue or 0) + os.time(),
-		module		= self:GetCurrentModule()
+		module		= sForceModule or util:getModule() -- Somehow you are returning core when it is not being called there _why_.
 	}
 	if bForceToStart then
 		table.insert(util.queue[guildId], 1, data)
@@ -109,11 +109,9 @@ function util:sec(now)
 					local func = queuedata.callback or queuedata[1]
 					local moduleName = queuedata.module or queuedata[3]
 
-					util:CallAsModule(moduleName, function()
+					util:callModule(moduleName, function()
 						local ok, err = pcall(func)
-						if not ok then
-							errorHandle(nil,util:buildEmbedField("Guild Queue Error", "Error in guild: '"..guildId.."' Module: "..string.upper(util:GetCurrentModule())),ok, err)
-						end
+						if not ok then errorHandle(nil,util:buildEmbedField("Guild Queue Error", "Error in guild: '"..guildId.."' Module: "..string.upper(util:getModule())),ok, err) end
 					end)
 
 					util.queuecool[guildId] = os.time() + BOT_WEBCOOL
@@ -171,9 +169,19 @@ function util:editMTData()
 		end
 		local var = class.classes.GuildTextChannel
 		if var then
-			var.sendq = function(mt, payload, time, callback)
+			var.sendq = function(mt, payload, time, callback, sForceModule)
 				if isfunction(time) then callback = time time = nil end
-				self:addToQueue(mt.guild, time, function() local msg = mt:send(payload) if callback then callback(msg) end end)
+				self:addToQueue(mt.guild, time, function() local msg = mt:send(payload) if callback then callback(msg) end end, nil, sForceModule)
+			end
+			var.sendqcomp = function(mt, payload, time, callback, component)
+				local sForceModule
+				if isfunction(time) then
+					sForceModule = component
+					component = callback
+					callback = time
+					time = nil
+				end
+				self:addToQueue(mt.guild, time, function() local msg = mt:sendComponents(payload,component) if callback then callback(msg) end end, nil, sForceModule)
 			end
 			var.senddel = function(mt, payload, time)
 				self:addToDelete(mt:send(payload),time)
@@ -199,9 +207,11 @@ end
 local string		= require("libs.string")
 local saveload		= require("libs.saveload")
 local discordhelper	= require("libs.discordhelper")
+local interactions	= require("libs.interactions")
 transplant(util, string)
 transplant(util, saveload)
 transplant(util, discordhelper)
+transplant(util, interactions)
 --==| Startup |==--
 function util:Init() self:editMTData() end
 return util

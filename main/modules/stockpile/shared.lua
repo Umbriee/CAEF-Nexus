@@ -58,14 +58,14 @@ m.commands["stockpile"] = {
 			}
 			if util.stockpileAlerts[key] then util.stockpileAlerts[key] = nil end
 			if existing.messageId then build.messageId = existing.messageId end
-			util.updateStockpileEmbed(guild.id, build)
+			util.updateStockpileEmbed(guild.id, build, message.member)
 			message:replydel("Stockpile: [" .. build.name .. " @ "..build.loc.."] updated; expires " .. util:unixTimestamp(build.expireTime))
 		else
 			if not location then
 				message:replydel("No existing stockpile named '"..name.."' found. Provide a location to create: Usage: !stockpile [name] [location] [code] <time>")
 				message:delete(); return
 			end
-			util.updateStockpileEmbed(guild.id, {name = name, loc = location, code = code, expireTime = expireTime})
+			util.updateStockpileEmbed(guild.id, {name = name, loc = location, code = code, expireTime = expireTime}, message.member)
 			message:replydel("Stockpile: ["..name.." - "..location.."] added to registry, will expire "..util:unixTimestamp(expireTime))
 		end
 		message:delete()
@@ -94,9 +94,7 @@ m.commands["rmvstockpile"] = {
 		local stockpiles = util:getData(message.guild.id, "stockpiles") or {}
 		local stockpileChannel = util:getData(message.guild.id, "stockpileChannel")
 		if stockpiles[key] then
-			if util.stockpileAlerts[key] then
-				util.stockpileAlerts[key] = nil
-			end
+			if util.stockpileAlerts[key] then util.stockpileAlerts[key] = nil end
 			if stockpiles[key].messageId and stockpileChannel then
 				local msg = util:grabmsg(message.guild.id, stockpileChannel.channelId, stockpiles[key].messageId)
 				if msg then
@@ -105,6 +103,7 @@ m.commands["rmvstockpile"] = {
 			end
 			stockpiles[key] = nil
 			util:setData(message.guild.id, "stockpiles", stockpiles)
+			util:logInChannel(message.guild.id,"Removed Stockpile '_"..name.."_'. By: "..util:getName(message.member))
 			message:replydel("Deleting "..name.." from stockpile entry..")
 		else
 			message:replydel("Entry, "..name..", not found?")
@@ -132,14 +131,78 @@ function m.util.buildStockpileEmbed(guildObj, stockdata)
 		("Expiry: "..util:unixTimestamp(stockdata.expireTime)),
 		Color(94, 180, 121),
 		util:buildEmbedFields(
-			util:buildEmbedField("Copyable Code:", "`"..stockdata.code.."`", true),
-			util:buildEmbedField("Commands:", "-# - Use `!stockpile "..stockdata.name.." [time]` to update! I.e. 2d1h for default usually. Or 0d4h.", true)
+			util:buildEmbedField("Copyable Code:", "`"..stockdata.code.."`"),
+			util:buildEmbedField("Commands:", "-# - Use `!stockpile "..stockdata.name.." [time]` to update! I.e. 2d1h for default usually. Or I.e. 8h.")
 		),
 		nil,nil,nil,nil,
 		true
 	)
 end
-function m.util.updateStockpileEmbed(guildId, data)
+local thankyous = {
+	"Thanks! The stockpile timer has been freshly pecked into the log.",
+	"Refreshed! Your private stash is safe from the public flock for a little longer.",
+	"Thank you! An Avali has guarded the stockpile and declared it not lunch thanks to you.",
+	"Stockpile refreshed. The birds will refrain from plundering the private goods.",
+	"Thanks for stopping by! Your supplies have been tucked safely into the nest.",
+	"Refresh complete. The timer has been extended, and the Avali guards remain on payroll.",
+	"Thank you! A support Avali has renewed the stockpile before its expiry.",
+	"The stockpile has been refreshed. We hid the public sign for now.",
+	"Thanks! This stash will stay private for another two days and one hour.",
+	"Refresh complete. No unauthorized paws, talons, or crates were involved during this time.",
+	"Thank you for keeping the nest supplied. The inventory pecked itself in.",
+	"Stockpile renewed! Your private items are still off the public menu.",
+	"A bird checked the timer, an Avali checked the checklist, and both approved!",
+	"Thanks! The expiry clock is reset; the loot stays reserved.",
+	"Refresh complete. The stockpile has been thoroughly warned that it being public-grab is bad.",
+	"Thank you! This stash now has extended time to avoid becoming community property.",
+	"The timer is reset. Your stored goods can keep being dramatically mysterious.",
+	"Stockpile refreshed. The nest guard has been informed of the extension.",
+	"Renewed successfully. The Avali logistics team has stamped the crates.",
+	"Thank you! We sent a tiny bird to guard the stockpile. On note it looks serious!",
+	"Refresh complete. Your supplies remain private and smug.",
+	"The clock has been reset. Please keep at least one crate per pecking bird.",
+	"Thanks for refreshing! The stockpile has been moved out of danger of expiry.",
+	"Stockpile renewed. Private stock remains private; the birds of the public are very disappointed.",
+	"Thank you! Your supplies have been given a fresh timer, and a cozy nest.",
+	"Refresh complete. The Avali quartermaster has completed the ritual.",
+	"Thanks! We renewed the timer and made sure no one ate the paperwork -- _again_.",
+	"The stockpile timer has been pecked forward successfully.",
+	"Thank you! Your private inventory will not be joining the public scramble yet.",
+	"Refresh complete. The nest has added two days and one hour to the pantry.",
+	"Thanks! A carrier Avali has delivered the renewal to the right crate.",
+	"The stockpile is renewed. The public may look, but it may not touch.",
+	"Thank you for refreshing. Your stash has been exempted from imminent bird chaos.",
+	"Timer reset! One Avali feather, one crate stamp, and one successful refresh.",
+	"Stockpile refreshed. The expiry alarm has been temporarily banished.",
+	"Thanks! The goods are still privately stored and feeling well protected.",
+	"Renewal complete. The nest accountant approves this very normal use of feathers.",
+	"Thank you! We have secured the timer; the supply birds may relax.",
+	"Refresh complete. Another two days and one hour before the stockpile joins the public flock."
+}
+local stockpile_update = util:createButtonInteraction("stockpile.update","Refresh Stockpile(2d1h)","primary",function(inter,comp)
+	local guildId = inter.member.guild.id
+	local stockpiles = util:getData(guildId, "stockpiles") or {}
+	local stockdata = false
+	for key,data in pairs(stockpiles) do
+		if data.messageId == inter.message.id then
+			stockdata = data
+			break
+		end
+	end
+	if stockdata then
+		stockdata.expireTime = os.time() + 180000
+		util.updateStockpileEmbed(guildId, stockdata, inter.member)
+		local txt = nil
+		if math.random(0,1) <= 1 then
+			txt = thankyous[math.random(#thankyous)]
+		end
+		inter:reply("Stockpile Refreshed!"..(txt and (" \n-# "..txt) or ""))
+	else
+		inter:reply("Err - Couldn't find stockpile!\n-# This may be caused by improper data saving(apologies) or the stockpile in the message no longer exists! Use `!stockpile` without any arguments to get a message on how to rebuild it!")
+	end
+end)
+local stockmodule = util:getModule()
+function m.util.updateStockpileEmbed(guildId, data, oUser)
 	local stockpileChannel = util:getData(guildId, "stockpileChannel")
 	if not stockpileChannel then Log(2,"Tried to update a stockpile without a Stockpile Channel Cached") return end
 	local guild = client:getGuild(guildId)
@@ -150,33 +213,39 @@ function m.util.updateStockpileEmbed(guildId, data)
 			if data.messageId then
 				local chan = ch
 				util:addToQueue(guildId, nil, function()
-					local msg = chan:getMessage(data.messageId)
-					if msg and msg.author == client.user then
-						msg:setContent(payload.content or "")
-						msg:setEmbed(payload.embed)
-						data.messageId = msg.id
-						local stockpiles = util:getData(guildId, "stockpiles") or {}
-						stockpiles[data.name:lower()] = data
-						util:setData(guildId, "stockpiles", stockpiles)
-						return true
-					else
-						local sent = chan:send(payload)
-						if sent then
-							data.messageId = sent.id
+					-- util:callModule(stockmodule, function()
+						local msg = chan:getMessage(data.messageId)
+						if msg and msg.author == client.user then
+							msg:setContent(payload.content or "")
+							msg:setEmbed(payload.embed)
+							-- msg:updateComponents(stockpile_update,"test")
+							data.messageId = msg.id
 							local stockpiles = util:getData(guildId, "stockpiles") or {}
 							stockpiles[data.name:lower()] = data
 							util:setData(guildId, "stockpiles", stockpiles)
+							util:logInChannel(guildId,"Updated Stockpile '_"..data.name.."_' in '_"..data.loc.."_'. New expiry: "..util:unixTimestamp(data.expireTime).."."..(oUser and " By: "..util:getName(oUser) or ""))
 							return true
-						else return false end
-					end
-				end)
+						else
+							local sent = chan:sendComponent(payload,stockpile_update)
+							if sent then
+								data.messageId = sent.id
+								local stockpiles = util:getData(guildId, "stockpiles") or {}
+								stockpiles[data.name:lower()] = data
+								util:setData(guildId, "stockpiles", stockpiles)
+								util:logInChannel(guildId,"Updated Stockpile '_"..data.name.."_' in '_"..data.loc.."_'. New expiry: "..util:unixTimestamp(data.expireTime).."."..(oUser and " By: "..util:getName(oUser) or ""))
+								return true
+							else return false end
+						end
+					-- end)
+				end,nil, stockmodule)
 			else
-				ch:sendq(payload,function(sent)
+				ch:sendqcomp(payload,function(sent)
 					data.messageId = sent.id
 					local stockpiles = util:getData(guildId, "stockpiles") or {}
 					stockpiles[data.name:lower()] = data
 					util:setData(guildId, "stockpiles", stockpiles)
-				end)
+					util:logInChannel(guildId,"Updated Stockpile '_"..data.name.."_' in '_"..data.loc.."_'. New expiry: "..util:unixTimestamp(data.expireTime).."."..(oUser and " By: "..util:getName(oUser) or ""))
+				end,stockpile_update,stockmodule)
 				return true
 			end
 		end

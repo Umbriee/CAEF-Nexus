@@ -16,30 +16,33 @@ local util = {}
 --==| Internal functions, please don't use these unless you know what you're doing! |==--
 _G.BOT_GLOBAL_MODULE	= "core"
 _G.BOT_CURRENT_MODULE	= BOT_GLOBAL_MODULE
-function util:SetCurrentModule(name)	_G.BOT_CURRENT_MODULE = string.lower(name) end
-function util:ResetCurrentModule()		_G.BOT_CURRENT_MODULE = BOT_GLOBAL_MODULE end
-function util:CallAsModule(name, func, ...) --==| Currently used as a patch for functions calling their own queue system i.e. fs calling readdir and having its own callback thats outside the module loop.
-	local previousModule = self:GetCurrentModule()
-	self:SetCurrentModule(name)
+function util:setModule(name)	_G.BOT_CURRENT_MODULE = string.lower(name) end
+function util:resetModule()		_G.BOT_CURRENT_MODULE = _G.BOT_GLOBAL_MODULE end
+function util:callModule(name, func, ...) --==| Currently used as a patch for functions calling their own queue system i.e. fs calling readdir and having its own callback thats outside the module loop.
+	local previousModule = self:getModule()
+	self:setModule(name)
 	local results = { pcall(func, ...) }
-	self:SetCurrentModule(previousModule)
+	self:setModule(previousModule)
 
 	if not results[1] then
-		error(results[2], 0)
+		errorHandle(nil,nil,results[2], results[1])
+		print(debug.traceback())
+		printTable(results)
+		return
 	end
 	table.remove(results, 1)
 	return unpack(results)
 end
-function printmodule() print("[M."..string.upper(util:GetCurrentModule()).."]") end
+function printModule() print("[M."..string.upper(util:getModule()).."]") end
 --==|
 
 --[=[
-@m GetCurrentModule
+@m getModule()
 @t util
 @r string Current module name
 @d Returns the module currently selected for data access. -- Mostly internal use. But it does return the current module name if you need/want it.. Maybe I should add more data here sometime..
 ]=]
-function util:GetCurrentModule() return _G.BOT_CURRENT_MODULE end
+function util:getModule() return _G.BOT_CURRENT_MODULE end
 local function getGuildDataPath(sGuildID)
 	local path = _G.BOT_SAVEDATA
 	local extension = path:match("(%.[^./\\]+)$") or ""
@@ -62,7 +65,7 @@ end
 @d Stores a value in memory under the current module for the specified guild.
 ]=]
 function util:setData(sGuildID,sName,value)
-	local module = self:GetCurrentModule() or "GLOBAL"
+	local module = self:getModule() or "GLOBAL"
 	local guildData = ensureGuildData(sGuildID)
 	guildData[module] = guildData[module] or {}
 	guildData[module][sName] = value
@@ -78,7 +81,7 @@ end
 @d Retrieves a value from the current module for the specified guild.
 ]=]
 function util:getData(sGuildID,sName)
-	local module = self:GetCurrentModule() or "GLOBAL"
+	local module = self:getModule() or "GLOBAL"
 	local guildData = BOT_STORAGE[sGuildID]
 	-- Log(4,"Get data for guild '"..tostring(sGuildID).."' - "..tostring(sName))
 	return guildData and guildData[module] and guildData[module][sName]
@@ -115,6 +118,68 @@ function util:saveDataDisk(sGuildID)
 		end
 	end
 end
+
+util.dataMigrations = {}
+
+--[=[
+@m registerDataMigration
+@t util
+@p name string Stable migration identifier
+@p migration function Receives (guildData, guildId)
+@d Registers an in-code data migration to run once per guild.
+]=]
+function util:registerDataMigration(name, migration)
+	if type(name) ~= "string" or name == "" then
+		error("util:registerDataMigration requires a non-empty migration name", 2)
+	end
+	if not isfunction(migration) then
+		error("util:registerDataMigration migration must be a function", 2)
+	end
+	for index, datum in ipairs(util.dataMigrations) do
+		if datum.name == name then
+			util.dataMigrations[index] = { name = name, func = migration }
+			return
+		end
+	end
+	table.insert(util.dataMigrations, { name = name, func = migration })
+end
+
+function util:registerDataMigrations(migrations)
+	if type(migrations) ~= "table" then
+		error("util:registerDataMigrations requires a table", 2)
+	end
+	for name, migration in pairs(migrations) do
+		util:registerDataMigration(name, migration)
+	end
+end
+
+function util:runDataMigrations(guildID, guildData)
+	local completed = guildData._dataMigrations
+	if type(completed) ~= "table" then
+		completed = {}
+		guildData._dataMigrations = completed
+	end
+
+	local changed = false
+	for _, migration in ipairs(util.dataMigrations) do
+		if not completed[migration.name] then
+			local ok, migrationError = pcall(migration.func, guildData, guildID)
+			if ok then
+				completed[migration.name] = true
+				changed = true
+				logger:log(4, "[DATA MIGRATION] '"..migration.name.."' completed for guild '"..tostring(guildID).."'.")
+			else
+				logger:log(1, "[DATA MIGRATION] '"..migration.name.."' failed for guild '"..tostring(guildID).."': "..tostring(migrationError))
+			end
+		end
+	end
+
+	if next(completed) == nil then
+		guildData._dataMigrations = nil
+	end
+	return changed
+end
+
 --[=[
 @m loadData
 @t util
@@ -147,7 +212,11 @@ function util:loadData(sGuildID)
 		if not ok then
 			error("Failed to decode data from '"..path.."': "..tostring(data))
 		end
+		local migratedData = util:runDataMigrations(guildID, data)
 		BOT_STORAGE[guildID] = data
+		if migratedData then
+			util:saveDataDisk(guildID)
+		end
 	end
 
 	if sGuildID then

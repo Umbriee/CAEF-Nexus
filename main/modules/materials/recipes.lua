@@ -4,7 +4,7 @@ current_file = current_file:gsub("\\", "/"):gsub("/recipes%.lua$", "")
 local path = current_file.."/recipes/facilities"
 local recipeTable = {}
 local facilities, recipeCount = 0,0
-local moduleName = util:GetCurrentModule()
+local moduleName = util:getModule()
 
 local function localizedText(value)
 	if type(value) == "table" then
@@ -80,13 +80,13 @@ local function openjsons(root, oncomplete)
 	local function finish()
 		if pending == 0 and not completed then
 			completed = true
-			util:CallAsModule(moduleName, oncomplete, jsons)
+			util:callModule(moduleName, oncomplete, jsons)
 		end
 	end
 	local function visit(directory)
 		pending = pending + 1
 		fs.readdir(directory, function(err, entries)
-			util:CallAsModule(moduleName, function() --==| readdir breaks the module loop as it gets called sometime later in its own fs loop. Need this to function properly..
+			util:callModule(moduleName, function() --==| readdir breaks the module loop as it gets called sometime later in its own fs loop. Need this to function properly..
 				if err then
 					Log(1, err)
 					pending = pending - 1
