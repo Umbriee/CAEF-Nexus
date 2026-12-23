@@ -10,23 +10,6 @@
 ]=]
 function Color(r,g,b) return discordia.Color.fromRGB(r or 255, g or 255, b or 255).value end
 --[=[
-@m istype
-@t util
-@p var any Value to inspect
-@p typeStr string Expected Lua type
-@r boolean Whether the value has the requested type
-@d Checks whether a value has a specific Lua type.
-]=]
-function istype(var, typeStr) return type(var) == typeStr end
---[=[
-@m isfunction
-@t util
-@p var any Value to inspect
-@r boolean Whether the value is a function
-@d Checks whether a value is a function.
-]=]
-function isfunction(var) return type(var) == 'function' end
---[=[
 @m is...
 @t util
 @p var any Value to inspect
@@ -36,6 +19,8 @@ function isfunction(var) return type(var) == 'function' end
 function ismessage(var) return getmetatable(var).__name == 'Message' end
 function ismember(var) return getmetatable(var).__name == 'Member' end
 function isuser(var) return getmetatable(var).__name == 'User' end
+function istype(var, typeStr) return type(var) == typeStr end
+function isfunction(var) return type(var) == 'function' end
 --todo: add more is... functions for other Discordia object types
 
 -- local function getiscore() return util:GetCurrentModule() == _G.BOT_GLOBAL_MODULE end
@@ -89,7 +74,7 @@ function printTable(t, f)
 		io.output(io.stdout)
 	end
 end
-printtable = printTable; PrintTable = printTable -- I'm tired
+printtable = printTable; PrintTable = printTable -- I'm tired. Different case pointing back to this one function.
 --==| Taken from [gist](https://gist.github.com/dpino/af37d70554d157bbee289f489945cce5) Owned by dpino, Last updated April 25th, 2016
 function print_r(t, fd)
     fd = fd or io.stdout
