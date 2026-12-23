@@ -15,7 +15,7 @@ function bootstrap.initialize(dependencies)
 	global.BOT_SAVEDATA	= "privateStorage/data.json"
 	global.BOT_MODULES	= "modules"
 	global.BOT_PREFIX	= "!"
-	global.BOT_WEBCOOL	= 2.00
+	global.BOT_WEBCOOL	= 1.50
 
 	global.discordia.extensions()
 	global.client		= global.discordia.Client()
