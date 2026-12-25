@@ -4,7 +4,7 @@ local util = {}
 
 --[=[
 @m transplant
-@t util
+@t global
 @p t1 table Table to transplant into
 @p t2 table Table to transplant from
 @r table Transplanted table
@@ -15,6 +15,22 @@ function transplant(t1, t2)
 		t1[k] = v
 	end
 	return t1
+end
+
+--[=[
+@m copyTable
+@t global
+@p value table Table to copy
+@r table copied table
+@d Copies a table full on to another so that changes to the copy or the original do not go between.
+]=]
+function copyTable(value)
+	if type(value) ~= "table" then return value end
+	local copy = {}
+	for key, nested in pairs(value) do
+		copy[key] = copyTable(nested)
+	end
+	return copy
 end
 
 --==| Queue and Delete System |==--
@@ -108,7 +124,6 @@ function util:sec(now)
 					local queuedata = table.remove(guildQueue, readyIndex)
 					local func = queuedata.callback or queuedata[1]
 					local moduleName = queuedata.module or queuedata[3]
-
 					util:callModule(moduleName, function()
 						local ok, err = pcall(func)
 						if not ok then errorHandle(nil,util:buildEmbedField("Guild Queue Error", "Error in guild: '"..guildId.."' Module: "..string.upper(util:getModule())),ok, err) end
@@ -169,9 +184,9 @@ function util:editMTData()
 		end
 		local var = class.classes.GuildTextChannel
 		if var then
-			var.sendq = function(mt, payload, time, callback, sForceModule)
+			var.sendq = function(mt, payload, time, callback)
 				if isfunction(time) then callback = time time = nil end
-				self:addToQueue(mt.guild, time, function() local msg = mt:send(payload) if callback then callback(msg) end end, nil, sForceModule)
+				self:addToQueue(mt.guild, time, function() local msg = mt:send(payload) if callback then callback(msg) end end)
 			end
 			var.sendqcomp = function(mt, payload, time, callback, component)
 				local sForceModule

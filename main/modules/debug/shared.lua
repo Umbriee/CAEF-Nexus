@@ -31,6 +31,7 @@ m.commands["ping"] = {
 }
 m.commands["addlogchannel"] = {
 	cmd = "addlogchannel",
+	abbreviation = {"marklogchannel","logchannel"}, -- Maybe I'll work on this someday! :D
 	helper = "addlogchannel -- registers the messaged channel to be a sort of 'botlog' that will be sent messages when things are updated or otherwise.",
 	perms = {"manageChannels"},
 	func = function(message, args)
@@ -41,15 +42,12 @@ m.commands["addlogchannel"] = {
 	end
 }
 m.util = {}
+local modulestr = util:getModule()
 function m.util:logInChannel(guildId, payload, bLogInSystemChannel, bDontIndex)
-	local currentModule = util:getModule()
-	local moduleName = string.upper(currentModule)
-	-- if currentModule == _G.BOT_GLOBAL_MODULE then
-	-- 	print("logInChannel recieved core log! WTF! WHERE!?",debug.traceback())
-	-- end
-	util:callModule(currentModule, function()
+	local moduleName = string.upper(util:getModule())
+	-- util:callModule(modulestr, function()
 		if not guildId or not payload then return end
-		local logChannel = util:getData(guildId, "logChannel")
+		local logChannel = util:getData(guildId, modulestr, "logChannel")
 		if bLogInSystemChannel then
 			local objGuild = client:getGuild(guildId)
 			if objGuild and objGuild.systemChannel and objGuild.systemChannelId then
@@ -70,7 +68,7 @@ function m.util:logInChannel(guildId, payload, bLogInSystemChannel, bDontIndex)
 				ch:sendq(payload,nil,nil,true)
 			end
 		end
-	end)
+	-- end)
 end
 m.event = {}
 return m
